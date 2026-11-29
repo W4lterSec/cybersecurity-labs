@@ -1,4 +1,4 @@
-🌐 **[Ver Judiciary en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/judiciary/Judiciary-Writeup.html)** · 🌐 **[Ver Baby en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/baby/Baby-Writeup.html)** · 🌐 **[Ver BitB en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/bitb/BitB-Writeup.html)** · **[Ver Government en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/government/Government-Writeup.html)** · **[Ver DC02 en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/dc02/DC02-Writeup.html)** · **[Ver Banner en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/banner/Banner-Writeup.html)** · **[Ver Earth en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/vulnhub/earth/Earth-Writeup.html)** · **[Ver Aegis en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/aegis/Aegis-Writeup.html)** · **[Ver MadLabs en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/madlabs/MadLabs-Writeup.html)**
+🌐 **[Ver Echo en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/echo/Echo-Writeup.html)** · 🌐 **[Ver Judiciary en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/judiciary/Judiciary-Writeup.html)** · 🌐 **[Ver Baby en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/baby/Baby-Writeup.html)** · 🌐 **[Ver BitB en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/bitb/BitB-Writeup.html)** · **[Ver Government en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/government/Government-Writeup.html)** · **[Ver DC02 en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/dc02/DC02-Writeup.html)** · **[Ver Banner en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/banner/Banner-Writeup.html)** · **[Ver Earth en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/vulnhub/earth/Earth-Writeup.html)** · **[Ver Aegis en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/aegis/Aegis-Writeup.html)** · **[Ver MadLabs en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/madlabs/MadLabs-Writeup.html)**
 
 
 # W4lterSec · Cybersecurity Labs
@@ -16,9 +16,9 @@ Laboratorios y writeups de ciberseguridad organizados por especialidad.
 ## Última máquina completada
 
 
-**[Judiciary · HackMyVM](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/judiciary/Judiciary-Writeup.html)** — Linux / Ubuntu · fuga de BAR-ID, fuerza bruta, SQLi apilada, RCE con INTO OUTFILE, SUID tree y crack de yescrypt.
+**[Echo · HackMyVM](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/echo/Echo-Writeup.html)** — Linux / Ubuntu · inyección de comandos, reutilización de credenciales y secuestro de módulo Python con sudo.
 
-`BAR-ID → login → SQLi → www-data → SUID tree → suedoe (SSH) → sudo su → root`
+`CMDi → www-data → clara (SSH) → sudo echo-report → root`
 
 ## Organización
 
@@ -31,6 +31,8 @@ red-team/
       README.md
       Earth-Writeup.html
   hackmyvm/
+    echo/
+      Echo-Writeup.html
     judiciary/
       Judiciary-Writeup.html
     bitb/
