@@ -12,6 +12,7 @@ Writeups de máquinas y laboratorios de seguridad ofensiva.
 
 | Máquina | Plataforma | Sistema | Dificultad | Técnicas | Estado |
 | --- | --- | --- | --- | --- | --- |
+| [Nebula · Abrir writeup visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/nebula/Nebula-Writeup.html) | HackMyVM | Linux / Debian | — | IDOR multi-tenant · oráculo regex ciego · credenciales SSH · /etc/passwd escribible | ✅ Completada hasta root |
 | [Echo · Abrir writeup visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/echo/Echo-Writeup.html) | HackMyVM | Linux / Ubuntu | — | inyección de comandos · reutilización de credenciales · SSH · Python module hijacking · sudo | ✅ Completada · dos flags |
 | [Judiciary · Abrir writeup visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/judiciary/Judiciary-Writeup.html) | HackMyVM | Linux / Ubuntu | — | BAR-ID · fuerza bruta · SQLi apilada · INTO OUTFILE · RCE · SUID tree · yescrypt | ✅ Completada hasta root |
 | [Baby · Abrir writeup visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/baby/Baby-Writeup.html) | HackMyVM | Linux / Debian | — | subida de archivos · RCE · credenciales débiles · SSH · sudo wc | ✅ Completada · dos flags |
