@@ -1,4 +1,4 @@
-🌐 **[Ver Nebula en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/nebula/Nebula-Writeup.html)** · 🌐 **[Ver Echo en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/echo/Echo-Writeup.html)** · 🌐 **[Ver Judiciary en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/judiciary/Judiciary-Writeup.html)** · 🌐 **[Ver Baby en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/baby/Baby-Writeup.html)** · 🌐 **[Ver BitB en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/bitb/BitB-Writeup.html)** · **[Ver Government en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/government/Government-Writeup.html)** · **[Ver DC02 en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/dc02/DC02-Writeup.html)** · **[Ver Banner en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/banner/Banner-Writeup.html)** · **[Ver Earth en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/vulnhub/earth/Earth-Writeup.html)** · **[Ver Aegis en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/aegis/Aegis-Writeup.html)** · **[Ver MadLabs en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/madlabs/MadLabs-Writeup.html)**
+🌐 **[Ver BlindSpot en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/blindspot/BlindSpot-Writeup.html)** · 🌐 **[Ver Nebula en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/nebula/Nebula-Writeup.html)** · 🌐 **[Ver Echo en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/echo/Echo-Writeup.html)** · 🌐 **[Ver Judiciary en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/judiciary/Judiciary-Writeup.html)** · 🌐 **[Ver Baby en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/baby/Baby-Writeup.html)** · 🌐 **[Ver BitB en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/bitb/BitB-Writeup.html)** · **[Ver Government en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/government/Government-Writeup.html)** · **[Ver DC02 en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/dc02/DC02-Writeup.html)** · **[Ver Banner en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/banner/Banner-Writeup.html)** · **[Ver Earth en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/vulnhub/earth/Earth-Writeup.html)** · **[Ver Aegis en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/aegis/Aegis-Writeup.html)** · **[Ver MadLabs en formato visual](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/madlabs/MadLabs-Writeup.html)**
 
 
 # W4lterSec · Cybersecurity Labs
@@ -16,9 +16,9 @@ Laboratorios y writeups de ciberseguridad organizados por especialidad.
 ## Última máquina completada
 
 
-**[Nebula · HackMyVM](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/nebula/Nebula-Writeup.html)** — Linux / Debian · IDOR multi-tenant, extracción mediante oráculo regex ciego, acceso SSH y escalada por /etc/passwd escribible.
+**[BlindSpot · HackMyVM](https://w4ltersec.github.io/cybersecurity-labs/red-team/hackmyvm/blindspot/BlindSpot-Writeup.html)** — Linux · esteganografía de ancho cero, credenciales ocultas, SSH y escritura privilegiada mediante GNU ed SUID con nombre invisible.
 
-`guest → IDOR → regex oracle → nebula (SSH) → /etc/passwd → root`
+`zero-width → credenciales → SSH → ed SUID → /etc/passwd → root`
 
 ## Organización
 
@@ -31,6 +31,8 @@ red-team/
       README.md
       Earth-Writeup.html
   hackmyvm/
+    blindspot/
+      BlindSpot-Writeup.html
     nebula/
       Nebula-Writeup.html
     echo/
