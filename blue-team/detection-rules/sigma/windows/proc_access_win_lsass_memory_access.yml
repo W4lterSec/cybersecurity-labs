@@ -1,0 +1,37 @@
+title: Acceso sospechoso a la memoria de LSASS
+id: 267e4c09-d6ed-41c0-a090-a23d14f8934f
+status: experimental
+description: |
+  Detecta procesos que abren lsass.exe con permisos típicos de volcado de credenciales
+  (Mimikatz, procdump, comsvcs.dll MiniDump, nanodump...). Requiere Sysmon con el evento 10
+  (ProcessAccess) habilitado para lsass.exe.
+references:
+  - https://attack.mitre.org/techniques/T1003/001/
+author: W4lterSec
+date: 2026-12-27
+tags:
+  - attack.credential-access
+  - attack.t1003.001
+logsource:
+  category: process_access
+  product: windows
+detection:
+  selection:
+    TargetImage|endswith: '\lsass.exe'
+    GrantedAccess:
+      - '0x1010'
+      - '0x1410'
+      - '0x1438'
+      - '0x143a'
+      - '0x1fffff'
+  filter_main_system:
+    SourceImage|startswith:
+      - 'C:\Windows\System32\'
+      - 'C:\Windows\SysWOW64\'
+  filter_main_defender:
+    SourceImage|startswith: 'C:\ProgramData\Microsoft\Windows Defender\Platform\'
+  condition: selection and not 1 of filter_main_*
+falsepositives:
+  - Antivirus y EDR de terceros (añadir su ruta a los filtros)
+  - Herramientas de monitorización legítimas
+level: high

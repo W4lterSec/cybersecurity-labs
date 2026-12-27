@@ -1,0 +1,44 @@
+title: Tarea programada sospechosa creada con schtasks
+id: 5ec1f4e2-3499-4859-ad0f-048f5d00c0d9
+status: experimental
+description: |
+  Detecta la creación de tareas programadas con schtasks.exe que ejecutan intérpretes
+  (PowerShell, cmd, wscript, mshta...) o binarios desde rutas escribibles por el usuario.
+  Es una técnica de persistencia muy común.
+references:
+  - https://attack.mitre.org/techniques/T1053/005/
+author: W4lterSec
+date: 2026-12-27
+tags:
+  - attack.persistence
+  - attack.execution
+  - attack.privilege-escalation
+  - attack.t1053.005
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_img:
+    - Image|endswith: '\schtasks.exe'
+    - OriginalFileName: 'schtasks.exe'
+  selection_create:
+    CommandLine|contains: '/create'
+  selection_payload:
+    CommandLine|contains:
+      - 'powershell'
+      - 'pwsh'
+      - 'cmd.exe /c'
+      - 'cmd /c'
+      - 'wscript'
+      - 'cscript'
+      - 'mshta'
+      - 'rundll32'
+      - 'regsvr32'
+      - '\AppData\'
+      - '\Users\Public\'
+      - '\Temp\'
+      - '\ProgramData\'
+  condition: all of selection_*
+falsepositives:
+  - Instaladores y software legítimo que crea tareas de actualización en ProgramData o AppData
+level: medium

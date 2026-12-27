@@ -1,0 +1,26 @@
+name: Validar reglas Sigma (detection-rules)
+
+on:
+  push:
+    paths: ['blue-team/detection-rules/sigma/**']
+  pull_request:
+    paths: ['blue-team/detection-rules/sigma/**']
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Instalar sigma-cli
+        run: pip install sigma-cli pysigma-backend-splunk pysigma-pipeline-sysmon
+      - name: Validar sintaxis y buenas prácticas
+        run: sigma check blue-team/detection-rules/sigma/
+      - name: Comprobar que todas convierten a Splunk
+        run: |
+          for f in blue-team/detection-rules/sigma/windows/*.yml; do
+            echo "== $f"
+            sigma convert -t splunk -p sysmon -p splunk_windows "$f"
+          done
