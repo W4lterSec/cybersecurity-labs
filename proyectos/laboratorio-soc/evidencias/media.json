@@ -1,0 +1,14 @@
+[
+  {
+    "archivo": "assets/videos/01-prueba-kali.mp4",
+    "bytes": 616609,
+    "audio": false,
+    "sha256": "c0c28314d8efb1d112035cc647c0b52bde0ee9e6c807fb8fce6c58f8f9d916ef"
+  },
+  {
+    "archivo": "assets/videos/02-investigacion-soc.mp4",
+    "bytes": 22520885,
+    "audio": false,
+    "sha256": "2dd63eba0c3dd4182184e4c150b6fdd1fceef034f2169e3901b124a69d325d40"
+  }
+]
