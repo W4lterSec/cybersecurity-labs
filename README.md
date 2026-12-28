@@ -11,7 +11,14 @@ Laboratorios y writeups de ciberseguridad organizados por especialidad.
 | --- | --- | --- |
 | 🔴 Red Team | Máquinas, reconocimiento, explotación y escalada de privilegios | [Explorar Red Team](red-team/README.md) |
 | 🔵 Blue Team | Análisis de logs, detección, respuesta a incidentes y análisis forense | [Explorar Blue Team](blue-team/README.md) |
+| 🧪 Proyectos | Laboratorios personales y controlados con vídeos, evidencias y análisis | [Explorar Proyectos](proyectos/README.md) |
 
+
+## 🧪 Proyecto destacado · Laboratorio SOC
+
+Proyecto personal y controlado: Kali → T-Pot/Cowrie → Wazuh → IRIS. Incluye dos vídeos completos, capturas, análisis y decisiones de triage.
+
+[**▶ Abrir la demostración**](https://w4ltersec.github.io/cybersecurity-labs/proyectos/laboratorio-soc/) · [Ver documentación](proyectos/laboratorio-soc/README.md)
 
 ## Última máquina completada
 
@@ -66,3 +73,4 @@ Cada laboratorio cuenta con su propia carpeta. Los writeups en Markdown se puede
 
 
 Los ejercicios documentados se realizan en entornos de laboratorio autorizados. Las flags y credenciales que aparecen en los writeups pertenecen a las máquinas de prácticas.
+
