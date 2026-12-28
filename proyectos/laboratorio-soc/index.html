@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Laboratorio SOC de W4lterSec: una sesión SSH controlada desde Kali, telemetría de Cowrie, detección en Wazuh y triage en DFIR-IRIS.">
+  <meta name="theme-color" content="#07131c">
+  <title>W4lterSec · Laboratorio SOC | Del evento a la investigación</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="review-bar"><span class="dot"></span> PROYECTO PERSONAL Y CONTROLADO <span class="review-right">Kali → T-Pot → Wazuh → IRIS</span></div>
+  <header class="topbar wrap">
+    <a class="brand" href="#inicio" aria-label="W4lterSec · Laboratorio SOC, inicio"><span class="brand-mark">W<span>_</span></span><span>W4lterSec<small>LABORATORIO SOC</small></span></a>
+    <nav aria-label="Principal"><a href="#demostracion">Vídeos</a><a href="#investigacion">Investigación</a><a href="#evidencias">Evidencias</a></nav>
+    <span class="lab-tag"><span class="dot"></span> LABORATORIO SOC</span>
+  </header>
+  <main>
+    <section class="hero wrap" id="inicio">
+      <div class="hero-copy">
+        <p class="eyebrow">W4LTERSEC · LABORATORIO SOC</p>
+        <h1>Del evento<br>a la <em>investigación.</em></h1>
+        <p class="lead">Un laboratorio personal y controlado para seguir una sesión SSH desde Kali, observar su rastro en el honeypot, detectar la actividad en Wazuh y documentar las decisiones en IRIS.</p>
+        <div class="hero-actions"><a class="button primary" href="#demostracion">Ver la demostración <span>↗</span></a><a class="text-link" href="#investigacion">Explorar el análisis →</a></div>
+        <div class="tech-tags"><span>Kali Linux</span><span>T-Pot / Cowrie</span><span>Wazuh</span><span>DFIR-IRIS</span></div>
+      </div>
+      <a class="hero-visual" href="#demostracion" aria-label="Ver los vídeos de la demostración">
+        <div class="window-bar"><span></span><span></span><span></span><b>TELEMETRÍA CORRELACIONADA</b></div>
+        <img src="assets/images/02-correlacion.jpg" alt="Wazuh filtrado por la IP del laboratorio junto al mapa de T-Pot con la misma IP seleccionada" width="1920" height="890">
+        <div class="visual-foot"><span class="pulse"></span> Una misma sesión, distintas evidencias <span class="play-circle">▶</span></div>
+      </a>
+    </section>
+    <section class="metrics wrap" aria-label="Resultados observados">
+      <div><strong>02</strong><span>grabaciones completas</span></div><div><strong>08</strong><span>eventos visibles en Wazuh</span></div><div><strong>04</strong><span>alertas cerradas en IRIS</span></div><div><strong>03</strong><span>alertas asociadas a un caso</span></div>
+    </section>
+    <section class="flow wrap" aria-label="Recorrido de la evidencia">
+      <div><span class="step">01</span><strong>Kali Linux</strong><small>Generar la actividad</small></div><span class="flow-arrow">→</span>
+      <div><span class="step">02</span><strong>T-Pot / Cowrie</strong><small>Registrar la sesión</small></div><span class="flow-arrow">→</span>
+      <div><span class="step">03</span><strong>Wazuh</strong><small>Detectar y correlacionar</small></div><span class="flow-arrow">→</span>
+      <div><span class="step">04</span><strong>DFIR-IRIS</strong><small>Investigar y decidir</small></div>
+    </section>
+    <section class="section wrap" id="demostracion">
+      <div class="section-head"><div><p class="eyebrow">DOS PERSPECTIVAS / UNA PRUEBA</p><h2>La demostración, completa.</h2></div><p>Reproduce cada grabación aquí mismo.<br>Los capítulos te llevan a los momentos clave.</p></div>
+      <article class="video-card">
+        <div class="video-heading"><span class="chapter-no">01</span><div><h3>La actividad desde Kali</h3><p>Identificación del entorno, conexión SSH y comandos dentro del honeypot.</p></div><span class="duration">00:59</span></div>
+        <video id="kali" controls playsinline muted preload="metadata" poster="assets/images/01-kali.jpg" aria-label="Grabación de la prueba controlada desde Kali Linux"><source src="assets/videos/01-prueba-kali.mp4" type="video/mp4">Tu navegador no puede reproducir este vídeo.</video>
+        <div class="video-bottom"><div class="chapters" aria-label="Capítulos del vídeo de Kali"><button data-video="kali" data-time="0">00:00 · Entorno</button><button data-video="kali" data-time="12">00:12 · Conexión SSH</button><button data-video="kali" data-time="24">00:24 · Comandos</button><button data-video="kali" data-time="39">00:39 · Marcador de prueba</button></div><button class="fullscreen" data-fullscreen="kali">Ampliar ↗</button></div>
+      </article>
+      <article class="video-card">
+        <div class="video-heading"><span class="chapter-no">02</span><div><h3>De la telemetría al triage</h3><p>Correlación por IP y sesión, enriquecimiento y gestión de alertas en IRIS.</p></div><span class="duration">06:51</span></div>
+        <video id="soc" controls playsinline muted preload="metadata" poster="assets/images/02-correlacion.jpg" aria-label="Grabación del análisis en T-Pot, Wazuh e IRIS"><source src="assets/videos/02-investigacion-soc.mp4" type="video/mp4">Tu navegador no puede reproducir este vídeo.</video>
+        <div class="video-bottom"><div class="chapters" aria-label="Capítulos del vídeo del SOC"><button data-video="soc" data-time="40">00:40 · Filtrar en Wazuh</button><button data-video="soc" data-time="80">01:20 · T-Pot + Wazuh</button><button data-video="soc" data-time="135">02:15 · Enriquecimiento</button><button data-video="soc" data-time="185">03:05 · Alertas en IRIS</button><button data-video="soc" data-time="240">04:00 · Cierre de alertas</button><button data-video="soc" data-time="320">05:20 · Escalado</button><button data-video="soc" data-time="400">06:40 · Resultado</button></div><button class="fullscreen" data-fullscreen="soc">Ampliar ↗</button></div>
+      </article>
+      <p class="caption">Vídeos sin pista de audio. Las grabaciones mantienen el proceso completo; los capítulos permiten recorrerlo sin saltar entre archivos.</p>
+    </section>
+    <section class="section investigation" id="investigacion"><div class="wrap">
+      <div class="section-head"><div><p class="eyebrow">LECTURA DEL CASO</p><h2>Seguir la evidencia.<br>Explicar cada decisión.</h2></div><p>Ejercicio realizado en un laboratorio propio.<br>El acceso se produce en el entorno de Cowrie.</p></div>
+      <div class="investigation-grid">
+        <div class="case-panel"><div class="panel-title"><span class="dot"></span> SESIÓN OBSERVADA</div><dl><div><dt>Origen observado</dt><dd>159.26.107.28</dd></div><div><dt>Destino SSH</dt><dd>194.163.182.66</dd></div><div><dt>Cuenta de prueba</dt><dd>soc-lab</dd></div><div><dt>Sesión Cowrie</dt><dd>c76262eeb192</dd></div><div><dt>Agente Wazuh</dt><dd>001 · tpot-contabo</dd></div></dl><p>Las tres referencias —IP, usuario y sesión— permiten relacionar la actividad de Kali con los eventos registrados.</p></div>
+        <div class="findings"><article><span>01 / ACCESO</span><h3>Autenticación aceptada en el honeypot</h3><p>Wazuh muestra <code>cowrie.login.success</code> para la cuenta <code>soc-lab</code>. El entorno interactivo corresponde al señuelo de Cowrie.</p></article><article><span>02 / ACTIVIDAD</span><h3>Comandos y un archivo de simulación</h3><p>Se registran <code>pwd</code>, <code>ls</code>, <code>whoami</code>, una entrada con redirección y <code>exit</code>. Cowrie genera un evento de archivo con un SHA-256 asociado.</p></article><article><span>03 / DECISIÓN</span><h3>Cerrar alertas, conservar la investigación</h3><p>Cuatro alertas aparecen cerradas como <em>True Positive without impact</em>. El acceso, la entrada de simulación y el evento de archivo quedan asociados a un caso.</p></article></div>
+      </div>
+      <div class="result-banner"><span class="result-icon">↗</span><div><strong>Resultado: triage documentado y escalado.</strong><p>La grabación termina con alertas asociadas al caso y una nota que mantiene pendiente la investigación avanzada.</p></div><span class="status-pill">CASO PENDIENTE</span></div>
+      <details class="scope"><summary>Alcance de las conclusiones <span>+</span></summary><div><p>La grabación acredita el recorrido Kali → Cowrie/T-Pot → Wazuh → IRIS. Los ocho resultados de Wazuh incluyen siete eventos de Cowrie y una alerta informativa de Suricata; representan eventos, no ocho ataques independientes.</p><p>El archivo usa un nombre de simulación. No se observa un análisis de su contenido que permita afirmar que contiene malware, ni queda demostrada su ejecución. El hash identifica el artefacto registrado.</p><p>Las consultas de reputación aportan contexto sobre la IP. Una puntuación baja, un resultado «Suspicious» o la ausencia de información en Shodan no sustituyen el análisis del archivo ni una evaluación de impacto. El vídeo no muestra el cierre definitivo del caso.</p></div></details>
+    </div></section>
+    <section class="section wrap" id="evidencias">
+      <div class="section-head"><div><p class="eyebrow">EVIDENCIA VISUAL</p><h2>Los momentos que lo explican.</h2></div><p>Fotogramas de las propias grabaciones.<br>Pulsa una imagen para verla completa.</p></div>
+      <div class="gallery">
+        <a href="assets/images/02-correlacion.jpg" target="_blank" rel="noopener"><img loading="lazy" src="assets/images/02-correlacion.jpg" alt="Correlación entre el mapa de T-Pot y ocho eventos en Wazuh"><div><span>01:20 / VÍDEO SOC</span><h3>Una misma IP en dos herramientas</h3><p>Origen seleccionado en T-Pot y eventos filtrados en Wazuh.</p></div></a>
+        <a href="assets/images/03-evidencia.jpg" target="_blank" rel="noopener"><img loading="lazy" src="assets/images/03-evidencia.jpg" alt="Registro del archivo y detalle del comando capturado por Cowrie"><div><span>02:00 / VÍDEO SOC</span><h3>El registro que sustenta el análisis</h3><p>Evento de archivo, sesión, ruta y datos originales.</p></div></a>
+        <a href="assets/images/04-escalado.jpg" target="_blank" rel="noopener"><img loading="lazy" src="assets/images/04-escalado.jpg" alt="Nota de escalado escrita en IRIS junto al evento original en Wazuh"><div><span>06:00 / VÍDEO SOC</span><h3>Documentar antes de escalar</h3><p>Una nota con hechos observados y cuestiones pendientes.</p></div></a>
+        <a href="assets/images/05-triage.jpg" target="_blank" rel="noopener"><img loading="lazy" src="assets/images/05-triage.jpg" alt="Alertas de reconocimiento cerradas y acceso SSH asociado a un caso en IRIS"><div><span>06:40 / VÍDEO SOC</span><h3>Decisiones distintas según la alerta</h3><p>Cierre de alertas de comandos y asociación de las relevantes al caso.</p></div></a>
+      </div>
+    </section>
+    <section class="closing wrap"><p class="eyebrow">APRENDER · INVESTIGAR · DOCUMENTAR</p><h2>La detección es el inicio.<br>La evidencia guía el resto.</h2><p>Un ejercicio para practicar la correlación, el triage y la comunicación del análisis en un SOC.</p><a class="button secondary" href="#demostracion">Volver a los vídeos ↑</a></section>
+  </main>
+  <footer class="wrap"><span><b>W4lterSec</b> / Laboratorio SOC</span><span>Laboratorio de ciberseguridad · Demostración educativa</span><a href="https://github.com/W4lterSec/cybersecurity-labs/tree/main/proyectos/laboratorio-soc" target="_blank" rel="noopener">Proyecto en GitHub ↗</a></footer>
+  <script src="assets/app.js"></script>
+</body>
+</html>
